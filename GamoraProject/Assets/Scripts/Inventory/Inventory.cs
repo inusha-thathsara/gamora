@@ -1,0 +1,73 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using Gamora.Crafting;
+using Gamora.Player;
+
+namespace Gamora.Inventory
+{
+    /// <summary>
+    /// Stores player items by id and integrates with RecipeDatabase and PlayerStats.
+    /// </summary>
+    public class Inventory : MonoBehaviour
+    {
+        [SerializeField] List<ItemData> knownItems = new();
+
+        readonly Dictionary<string, int> _counts = new();
+        readonly Dictionary<string, ItemData> _catalog = new();
+
+        public IReadOnlyDictionary<string, int> Items => _counts;
+        public event Action OnInventoryChanged;
+
+        void Awake()
+        {
+            foreach (var item in knownItems)
+            {
+                if (item != null && !string.IsNullOrEmpty(item.id))
+                    _catalog[item.id] = item;
+            }
+        }
+
+        public int GetCount(string itemId) => _counts.TryGetValue(itemId, out var c) ? c : 0;
+
+        public bool Has(string itemId, int count = 1) => GetCount(itemId) >= count;
+
+        public void Add(string itemId, int count = 1)
+        {
+            if (string.IsNullOrEmpty(itemId) || count <= 0) return;
+            _counts[itemId] = GetCount(itemId) + count;
+            OnInventoryChanged?.Invoke();
+        }
+
+        public bool Remove(string itemId, int count = 1)
+        {
+            if (count <= 0 || !Has(itemId, count)) return false;
+            int remaining = GetCount(itemId) - count;
+            if (remaining <= 0) _counts.Remove(itemId);
+            else _counts[itemId] = remaining;
+            OnInventoryChanged?.Invoke();
+            return true;
+        }
+
+        public bool UseConsumable(string itemId, PlayerStats stats)
+        {
+            if (stats == null || stats.IsDead || !Has(itemId)) return false;
+            if (!_catalog.TryGetValue(itemId, out var data) || data.category != ItemCategory.Consumable)
+                return false;
+
+            stats.Heal(data.healthRestore);
+            stats.RestoreStamina(data.staminaRestore);
+            stats.RestoreHunger(data.hungerRestore);
+            Remove(itemId, 1);
+            return true;
+        }
+
+        public bool TryCraft(string recipeId)
+        {
+            var recipe = RecipeDatabase.Get(recipeId);
+            if (recipe == null || !RecipeDatabase.Craft(recipe, _counts)) return false;
+            OnInventoryChanged?.Invoke();
+            return true;
+        }
+    }
+}
