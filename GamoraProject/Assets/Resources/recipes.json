@@ -1,0 +1,60 @@
+{
+  "version": "1.0.0",
+  "recipes": [
+    {
+      "id": "bandage",
+      "name": "Bandage",
+      "station": "cave",
+      "ingredients": [{ "item": "cloth_scrap", "count": 2 }],
+      "output": { "item": "bandage", "count": 1 },
+      "effects": { "health": 25 }
+    },
+    {
+      "id": "berry_coconut_mix",
+      "name": "Berry Coconut Mix",
+      "station": "cave",
+      "ingredients": [
+        { "item": "berries", "count": 1 },
+        { "item": "coconut", "count": 1 }
+      ],
+      "output": { "item": "berry_coconut_mix", "count": 1 },
+      "effects": { "hunger": 45 }
+    },
+    {
+      "id": "apple_berry_compote",
+      "name": "Apple Berry Compote",
+      "station": "cave",
+      "ingredients": [
+        { "item": "apple", "count": 1 },
+        { "item": "berries", "count": 1 }
+      ],
+      "output": { "item": "apple_berry_compote", "count": 1 },
+      "effects": { "hunger": 40 }
+    },
+    {
+      "id": "coconut_apple_bowl",
+      "name": "Coconut Apple Bowl",
+      "station": "cave",
+      "ingredients": [
+        { "item": "coconut", "count": 1 },
+        { "item": "apple", "count": 1 }
+      ],
+      "output": { "item": "coconut_apple_bowl", "count": 1 },
+      "effects": { "hunger": 50 }
+    },
+    {
+      "id": "island_feast",
+      "name": "Island Feast",
+      "station": "cave",
+      "ingredients": [
+        { "item": "berries", "count": 1 },
+        { "item": "coconut", "count": 1 },
+        { "item": "apple", "count": 1 }
+      ],
+      "output": { "item": "island_feast", "count": 1 },
+      "effects": { "hunger": 80, "health": 10 }
+    }
+  ],
+  "lastModified": "2026-11-30T11:20:00.000Z",
+  "generation": 2
+}
