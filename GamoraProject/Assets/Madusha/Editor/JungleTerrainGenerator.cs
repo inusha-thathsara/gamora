@@ -28,7 +28,8 @@ namespace Gamora.Editor
         private const int DirtLayerIndex = 1;
         private const int RockLayerIndex = 2;
         private const int MudLayerIndex = 3;
-        private const float OvergrownEdgeSoftness = 0.018f;
+        private const float OvergrownEdgeSoftness = 0.03f;
+        private const float PathWobble = 0.025f;
         private const float GrassPatchFrequency = 0.9f;
         private const float GrassPatchCoverage = 0.38f;
         private const float MudPatchFrequency = 0.55f;
@@ -106,7 +107,8 @@ namespace Gamora.Editor
                     var worldZ = depth * terrainData.size.z;
                     var edgeNoise = Mathf.PerlinNoise(worldX * 0.35f + 11.3f, worldZ * 0.35f + 7.9f);
                     var raggedSoftness = PathPaintSoftness + OvergrownEdgeSoftness * edgeNoise;
-                    var pathWeight = PathMask(across, depth, raggedSoftness);
+                    var wobble = (Mathf.PerlinNoise(worldX * 0.08f + 40.2f, worldZ * 0.08f + 17.6f) - 0.5f) * PathWobble;
+                    var pathWeight = PathMask(across + wobble, depth, raggedSoftness);
 
                     var grassPatchNoise = Mathf.PerlinNoise(worldX * GrassPatchFrequency + 3.1f, worldZ * GrassPatchFrequency + 5.7f);
                     var grassInPath = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(1f - GrassPatchCoverage, 1f - GrassPatchCoverage + 0.2f, grassPatchNoise));
