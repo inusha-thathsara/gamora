@@ -27,6 +27,12 @@ namespace Gamora.Editor
         private const int GrassLayerIndex = 0;
         private const int DirtLayerIndex = 1;
         private const int RockLayerIndex = 2;
+        private const int MudLayerIndex = 3;
+        private const float OvergrownEdgeSoftness = 0.018f;
+        private const float GrassPatchFrequency = 0.9f;
+        private const float GrassPatchCoverage = 0.38f;
+        private const float MudPatchFrequency = 0.55f;
+        private const float MudPatchCoverage = 0.45f;
 
         [MenuItem("Gamora/Madusha/Generate Jungle Terrain")]
         public static void Generate()
@@ -96,12 +102,33 @@ namespace Gamora.Editor
                     var across = (column + 0.5f) / resolution;
                     var steepness = terrainData.GetSteepness(across, depth);
                     var rockWeight = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(RockSlopeStart, RockSlopeFull, steepness));
-                    var dirtWeight = PathMask(across, depth, PathPaintSoftness) * (1f - rockWeight);
-                    var grassWeight = Mathf.Max(0f, 1f - rockWeight - dirtWeight);
+                    var worldX = across * terrainData.size.x;
+                    var worldZ = depth * terrainData.size.z;
+                    var edgeNoise = Mathf.PerlinNoise(worldX * 0.35f + 11.3f, worldZ * 0.35f + 7.9f);
+                    var raggedSoftness = PathPaintSoftness + OvergrownEdgeSoftness * edgeNoise;
+                    var pathWeight = PathMask(across, depth, raggedSoftness);
+
+                    var grassPatchNoise = Mathf.PerlinNoise(worldX * GrassPatchFrequency + 3.1f, worldZ * GrassPatchFrequency + 5.7f);
+                    var grassInPath = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(1f - GrassPatchCoverage, 1f - GrassPatchCoverage + 0.2f, grassPatchNoise));
+                    pathWeight *= 1f - grassInPath * 0.85f;
+
+                    var mudNoise = Mathf.PerlinNoise(worldX * MudPatchFrequency + 21.4f, worldZ * MudPatchFrequency + 2.2f);
+                    var mudShare = layerCount > MudLayerIndex
+                        ? Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(1f - MudPatchCoverage, 1f - MudPatchCoverage + 0.25f, mudNoise))
+                        : 0f;
+
+                    var openGround = 1f - rockWeight;
+                    var mudWeight = pathWeight * mudShare * openGround;
+                    var dirtWeight = pathWeight * (1f - mudShare) * openGround;
+                    var grassWeight = Mathf.Max(0f, 1f - rockWeight - dirtWeight - mudWeight);
 
                     alphamaps[row, column, GrassLayerIndex] = grassWeight;
                     alphamaps[row, column, DirtLayerIndex] = dirtWeight;
                     alphamaps[row, column, RockLayerIndex] = rockWeight;
+                    if (layerCount > MudLayerIndex)
+                    {
+                        alphamaps[row, column, MudLayerIndex] = mudWeight;
+                    }
                 }
             }
 
