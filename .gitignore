@@ -39,3 +39,8 @@ crashlytics-build.properties
 
 # Raw downloaded archives in root OfficialAssets/
 /OfficialAssets/*.zip
+
+# Visual verification captures & Blender backup files
+GamoraProject/Assets/Captures/
+GamoraProject/Assets/Captures.meta
+*.blend1
