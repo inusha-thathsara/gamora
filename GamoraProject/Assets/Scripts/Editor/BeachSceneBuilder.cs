@@ -63,11 +63,11 @@ namespace Gamora.Editor
                 if (n == "BeachTerrain") terrainCollider = mc;
             }
 
-            // Position Shipwreck heroically on the left shoreline so it frames the opening shot
+            // Position Shipwreck heroically on the left shoreline of the expanded beach
             var ship = env.transform.Find("Shipwreck_Root");
             if (ship != null)
             {
-                ship.position = new Vector3(-11.5f, -0.35f, 3.8f);
+                ship.position = new Vector3(-16.5f, -0.35f, 3.5f);
                 ship.rotation = Quaternion.Euler(-7f, 152f, 20f);
             }
 
@@ -84,25 +84,29 @@ namespace Gamora.Editor
 
             Physics.SyncTransforms();
 
-            // 4. Horizon-Spanning Animated Flat-Shaded Low-Poly Ocean
+            // 4. Horizon-Spanning Animated Flat-Shaded Low-Poly Ocean (640m x 640m)
             var oceanGo = new GameObject("LowPolyOcean");
             oceanGo.transform.position = new Vector3(0f, 0.05f, 0f);
             oceanGo.AddComponent<MeshFilter>();
             var oceanRen = oceanGo.AddComponent<MeshRenderer>();
             oceanRen.sharedMaterial = CreateUrpLit("Assets/Materials/Mat_OceanWater.mat", GamoraPalette.OceanDeep, smoothness: 0.78f, transparent: false);
             var oceanAnim = oceanGo.AddComponent<OceanWaveAnimator>();
+            var oceanSo = new SerializedObject(oceanAnim);
+            oceanSo.FindProperty("sizeX").floatValue = 640f;
+            oceanSo.FindProperty("sizeZ").floatValue = 640f;
+            oceanSo.ApplyModifiedPropertiesWithoutUndo();
             oceanAnim.BuildMeshIfNeeded();
 
-            // 5. Invisible Map Boundaries
-            CreateBoundary("Bound_Ocean", new Vector3(0f, 5f, -10f), new Vector3(90f, 14f, 2f));
-            CreateBoundary("Bound_Left",  new Vector3(-28f, 5f, 14f), new Vector3(2f, 14f, 65f));
-            CreateBoundary("Bound_Right", new Vector3(28f, 5f, 14f),  new Vector3(2f, 14f, 65f));
-            CreateBoundary("Bound_Back",  new Vector3(0f, 5f, 36f),   new Vector3(90f, 14f, 2f));
+            // 5. Invisible Map Boundaries (sized for expanded 164m beach cove)
+            CreateBoundary("Bound_Ocean", new Vector3(0f, 6f, -15f), new Vector3(130f, 16f, 2f));
+            CreateBoundary("Bound_Left",  new Vector3(-45f, 6f, 22f), new Vector3(2f, 16f, 110f));
+            CreateBoundary("Bound_Right", new Vector3(45f, 6f, 22f),  new Vector3(2f, 16f, 110f));
+            CreateBoundary("Bound_Back",  new Vector3(0f, 6f, 54f),   new Vector3(130f, 16f, 2f));
 
             // 6. Synthesized Audio Manager + Drifting Tropical Sun Motes VFX
             var audioGo = new GameObject("BeachAudioManager");
             audioGo.AddComponent<BeachAudioSynth>();
-            CreateAmbientMotes(new Vector3(0f, 3.5f, 10f));
+            CreateAmbientMotes(new Vector3(0f, 4.0f, 18f));
 
             // 7. EventSystem
             var esGo = new GameObject("EventSystem");
@@ -115,9 +119,9 @@ namespace Gamora.Editor
             // 9. First-Person Player (positioned on golden beach framing Shipwreck + Main Crate + Palms + Mountain Tower)
             if (Camera.main != null) Object.DestroyImmediate(Camera.main.gameObject);
             var player = new GameObject("Player");
-            Vector3 spawnGround = SampleTerrain(terrainCollider, 4.2f, -3.2f);
+            Vector3 spawnGround = SampleTerrain(terrainCollider, 5.2f, -5.5f);
             player.transform.position = spawnGround + Vector3.up * 1.05f;
-            player.transform.rotation = Quaternion.Euler(0f, -26f, 0f);
+            player.transform.rotation = Quaternion.Euler(0f, -24f, 0f);
 
             var cc = player.AddComponent<CharacterController>();
             cc.height = 1.8f;
@@ -137,7 +141,7 @@ namespace Gamora.Editor
             camGo.transform.localPosition = new Vector3(0f, 0.68f, 0f);
             var cam = camGo.AddComponent<Camera>();
             cam.fieldOfView = 62f;
-            cam.farClipPlane = 450f;
+            cam.farClipPlane = 650f;
             var camData = camGo.AddComponent<UniversalAdditionalCameraData>();
             camData.renderPostProcessing = true;
             camGo.AddComponent<AudioListener>();
@@ -160,14 +164,14 @@ namespace Gamora.Editor
             if (cratePrefab != null)
             {
                 // Hero Crate #1 directly in starting sightline
-                var c1 = SpawnGroundedCrate(cratePrefab, terrainCollider, "WoodenCrate_MonkeyHero", new Vector2(-0.4f, 4.2f), 18f,
+                var c1 = SpawnGroundedCrate(cratePrefab, terrainCollider, "WoodenCrate_MonkeyHero", new Vector2(-0.5f, 5.2f), 18f,
                     ("torch", 1), ("military_radio", 1));
                 var lidAnim = c1.AddComponent<CrateLidAnimator>();
                 var monkeyCutscene = c1.AddComponent<MonkeyCutscene>();
 
                 var monkeyObj = SpawnLowPolyMonkey(c1.transform.position);
                 var fleeTarget = new GameObject("MonkeyFleeTarget");
-                fleeTarget.transform.position = SampleTerrain(terrainCollider, 9.5f, 20.0f) + Vector3.up * 0.25f;
+                fleeTarget.transform.position = SampleTerrain(terrainCollider, 14.5f, 32.0f) + Vector3.up * 0.25f;
 
                 WireField(monkeyCutscene, "monkeyObject", monkeyObj);
                 WireField(monkeyCutscene, "fleeTarget", fleeTarget.transform);
@@ -180,26 +184,30 @@ namespace Gamora.Editor
                     UnityEventTools.AddPersistentListener(evt1, monkeyCutscene.PlayCutscene);
                 }
 
-                // Supply Crates #2, #3, #4 around the crash site
-                var c2 = SpawnGroundedCrate(cratePrefab, terrainCollider, "WoodenCrate_SuppliesA", new Vector2(-5.2f, 5.8f), -24f,
+                // Supply Crates spread across the expanded crash site
+                var c2 = SpawnGroundedCrate(cratePrefab, terrainCollider, "WoodenCrate_SuppliesA", new Vector2(-8.2f, 8.5f), -24f,
                     ("bandage", 2), ("energy_drink", 1));
                 WireCrateLid(c2);
 
-                var c3 = SpawnGroundedCrate(cratePrefab, terrainCollider, "WoodenCrate_MedPack", new Vector2(5.4f, 7.6f), 36f,
+                var c3 = SpawnGroundedCrate(cratePrefab, terrainCollider, "WoodenCrate_MedPack", new Vector2(11.5f, 11.2f), 36f,
                     ("med_pack", 1), ("apple", 2));
                 WireCrateLid(c3);
 
-                var c4 = SpawnGroundedCrate(cratePrefab, terrainCollider, "WoodenCrate_SuppliesB", new Vector2(-1.6f, 14.0f), 12f,
+                var c4 = SpawnGroundedCrate(cratePrefab, terrainCollider, "WoodenCrate_SuppliesB", new Vector2(-4.5f, 22.0f), 12f,
                     ("cloth_scrap", 2), ("energy_drink", 1));
                 WireCrateLid(c4);
+
+                var c5 = SpawnGroundedCrate(cratePrefab, terrainCollider, "WoodenCrate_EastCove", new Vector2(19.0f, 3.0f), -42f,
+                    ("bandage", 1), ("apple", 2));
+                WireCrateLid(c5);
             }
 
             // 11. Jungle Entrance Gate at the back trail
             var gateGo = new GameObject("JungleEntranceGate");
-            gateGo.transform.position = SampleTerrain(terrainCollider, 0f, 26f) + Vector3.up * 2f;
+            gateGo.transform.position = SampleTerrain(terrainCollider, 0f, 43f) + Vector3.up * 2f;
             var gateBox = gateGo.AddComponent<BoxCollider>();
             gateBox.isTrigger = true;
-            gateBox.size = new Vector3(8.5f, 5f, 3f);
+            gateBox.size = new Vector3(11f, 5f, 3f);
             var gate = gateGo.AddComponent<JungleEntranceGate>();
 
             // 12. Styled Survival HUD + BeachGameUI (FadeOverlay OFF in Edit Mode!)
@@ -492,7 +500,7 @@ namespace Gamora.Editor
 
             var shape = ps.shape;
             shape.shapeType = ParticleSystemShapeType.Box;
-            shape.scale = new Vector3(24f, 5f, 22f);
+            shape.scale = new Vector3(52f, 6f, 46f);
 
             var ren = go.GetComponent<ParticleSystemRenderer>();
             ren.sharedMaterial = AssetDatabase.GetBuiltinExtraResource<Material>("Sprites-Default.mat")
