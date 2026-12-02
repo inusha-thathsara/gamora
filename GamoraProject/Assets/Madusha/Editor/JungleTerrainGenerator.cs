@@ -19,7 +19,7 @@ namespace Gamora.Editor
         private const float PathHalfWidth = 0.02f;
         private const float PathShoulderNear = 0.03f;
         private const float PathShoulderFar = 0.08f;
-        private const float PathPaintSoftness = 0.012f;
+        private const float PathPaintSoftness = 0.005f;
         private const float PathDepth = 0.6f;
         private const float PathExitRise = 3f;
         private const float RockSlopeStart = 28f;
@@ -110,14 +110,19 @@ namespace Gamora.Editor
             EditorUtility.SetDirty(terrain);
         }
 
-        private static Terrain FindTargetTerrain()
+        public static Terrain FindTargetTerrain()
         {
             var selected = Selection.activeGameObject;
             if (selected != null && selected.TryGetComponent(out Terrain selectedTerrain))
             {
                 return selectedTerrain;
             }
-            return Terrain.activeTerrain;
+            if (Terrain.activeTerrain != null)
+            {
+                return Terrain.activeTerrain;
+            }
+            var allTerrains = Object.FindObjectsByType<Terrain>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            return allTerrains.Length > 0 ? allTerrains[0] : null;
         }
 
         private static float PathCenter(float depth)
@@ -125,7 +130,7 @@ namespace Gamora.Editor
             return 0.5f + 0.13f * Mathf.Sin(depth * Mathf.PI * 2.4f + 0.6f) + 0.03f * Mathf.Sin(depth * Mathf.PI * 6.1f);
         }
 
-        private static float PathMask(float across, float depth, float shoulder)
+        public static float PathMask(float across, float depth, float shoulder)
         {
             var pathDistance = Mathf.Abs(across - PathCenter(depth));
             return 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(PathHalfWidth, PathHalfWidth + shoulder, pathDistance));
