@@ -125,7 +125,7 @@ namespace Gamora.Editor
             return allTerrains.Length > 0 ? allTerrains[0] : null;
         }
 
-        private static float PathCenter(float depth)
+        public static float PathCenter(float depth)
         {
             return 0.5f + 0.13f * Mathf.Sin(depth * Mathf.PI * 2.4f + 0.6f) + 0.03f * Mathf.Sin(depth * Mathf.PI * 6.1f);
         }
