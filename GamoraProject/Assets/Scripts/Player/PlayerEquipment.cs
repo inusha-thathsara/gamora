@@ -1,0 +1,68 @@
+using System;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using Gamora.Core;
+
+namespace Gamora.Player
+{
+    /// <summary>
+    /// Toggles the sculpted Torch [F] and official Military Radio [R] viewmodels with subtle idle sway.
+    /// </summary>
+    public class PlayerEquipment : MonoBehaviour
+    {
+        [SerializeField] Inventory.Inventory inventory;
+        [SerializeField] Light torchLight;
+        [SerializeField] GameObject torchViewModel;
+        [SerializeField] GameObject radioViewModel;
+
+        public bool TorchOn { get; private set; }
+        public bool RadioActive { get; private set; }
+        public event Action<string> OnRadioMessage;
+
+        Vector3 _torchBasePos;
+        Vector3 _radioBasePos;
+
+        void Awake()
+        {
+            if (torchViewModel != null) _torchBasePos = torchViewModel.transform.localPosition;
+            if (radioViewModel != null) _radioBasePos = radioViewModel.transform.localPosition;
+        }
+
+        public void SetTorch(bool on)
+        {
+            TorchOn = on;
+            if (torchLight != null) torchLight.enabled = on;
+            if (torchViewModel != null) torchViewModel.SetActive(on);
+        }
+
+        public void SetRadio(bool on)
+        {
+            RadioActive = on;
+            if (radioViewModel != null) radioViewModel.SetActive(on);
+            BeachAudioSynth.Instance?.SetRadioPlaying(on);
+            OnRadioMessage?.Invoke(on
+                ? "MILITARY RADIO: \"...static... signal weak... reach the mountain radio tower...\""
+                : string.Empty);
+        }
+
+        void Update()
+        {
+            // Subtle breathing sway on equipped viewmodels
+            float swayY = Mathf.Sin(Time.time * 2.2f) * 0.008f;
+            float swayX = Mathf.Cos(Time.time * 1.1f) * 0.005f;
+            if (torchViewModel != null && TorchOn)
+                torchViewModel.transform.localPosition = _torchBasePos + new Vector3(swayX, swayY, 0f);
+            if (radioViewModel != null && RadioActive)
+                radioViewModel.transform.localPosition = _radioBasePos + new Vector3(-swayX, swayY, 0f);
+
+            var kb = Keyboard.current;
+            if (kb == null || inventory == null) return;
+
+            if (kb.fKey.wasPressedThisFrame && inventory.Has("torch"))
+                SetTorch(!TorchOn);
+
+            if (kb.rKey.wasPressedThisFrame && inventory.Has("military_radio"))
+                SetRadio(!RadioActive);
+        }
+    }
+}

@@ -7,7 +7,7 @@ using Gamora.Player;
 namespace Gamora.UI
 {
     /// <summary>
-    /// Drives the 3 survival bars (Health, Stamina, Hunger), interaction prompt, and quick-use hotkeys.
+    /// Drives the 3 survival bars (Health, Stamina, Hunger), styled interaction prompt pill, and quick-use hotkeys.
     /// </summary>
     public class SurvivalHUD : MonoBehaviour
     {
@@ -22,6 +22,7 @@ namespace Gamora.UI
         [SerializeField] Slider hungerBar;
 
         [Header("Prompt")]
+        [SerializeField] GameObject promptContainer;
         [SerializeField] TMP_Text promptText;
 
         void OnEnable()
@@ -59,9 +60,10 @@ namespace Gamora.UI
 
         void RefreshPrompt(string text)
         {
-            if (promptText == null) return;
-            promptText.text = text;
-            promptText.gameObject.SetActive(!string.IsNullOrEmpty(text));
+            bool visible = !string.IsNullOrEmpty(text);
+            if (promptText != null) promptText.text = text;
+            if (promptContainer != null) promptContainer.SetActive(visible);
+            else if (promptText != null) promptText.gameObject.SetActive(visible);
         }
     }
 }
