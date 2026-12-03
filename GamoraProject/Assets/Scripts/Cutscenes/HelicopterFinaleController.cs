@@ -63,12 +63,14 @@ namespace Gamora.Cutscenes
             if (allowKeyboardTestTrigger && !FinaleActive && Keyboard.current != null && Keyboard.current.tKey.wasPressedThisFrame)
                 TriggerStormFinale();
 
-            if (!FinaleActive || QuestState.Escaped) return;
+            if (!FinaleActive) return;
 
-            if (mainRotorPivot != null && helicopterRoot != null)
-                mainRotorPivot.Rotate(helicopterRoot.transform.up, 920f * Time.deltaTime, Space.World);
-            if (tailRotorPivot != null && helicopterRoot != null)
-                tailRotorPivot.Rotate(helicopterRoot.transform.right, 1450f * Time.deltaTime, Space.World);
+            if (mainRotorPivot != null)
+                mainRotorPivot.Rotate(0f, 920f * Time.deltaTime, 0f, Space.Self);
+            if (tailRotorPivot != null)
+                tailRotorPivot.Rotate(1450f * Time.deltaTime, 0f, 0f, Space.Self);
+
+            if (QuestState.Escaped) return;
 
             if (!HelicopterLanded)
             {

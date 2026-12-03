@@ -1,4 +1,5 @@
 using System;
+using UnityEngine;
 
 namespace Gamora.Core
 {
@@ -34,6 +35,13 @@ namespace Gamora.Core
         {
             HasTorch = HasRadio = HasFuse = HasFuel = HasPowerCable = TowerActivated = Escaped = false;
             OnQuestStateChanged?.Invoke();
+        }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetOnPlayStart()
+        {
+            HasTorch = HasRadio = HasFuse = HasFuel = HasPowerCable = TowerActivated = Escaped = false;
+            OnQuestStateChanged = null;
         }
     }
 }
