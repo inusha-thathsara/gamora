@@ -1,0 +1,226 @@
+using System;
+using System.Collections;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using Gamora.Core;
+using Gamora.Player;
+using Gamora.World;
+
+namespace Gamora.Cutscenes
+{
+    /// <summary>
+    /// Controls the Timed Storm Helicopter Extraction at the Army Camp Helipad.
+    /// Triggered automatically when QuestState.TowerActivated == true, or via [T] in Play Mode.
+    /// </summary>
+    public class HelicopterFinaleController : MonoBehaviour
+    {
+        [Header("Helicopter")]
+        [SerializeField] GameObject helicopterRoot;
+        [SerializeField] Transform mainRotorPivot;
+        [SerializeField] Transform tailRotorPivot;
+        [SerializeField] Transform approachStart;
+        [SerializeField] Transform helipadTarget;
+        [SerializeField] float descentDuration = 7.5f;
+
+        [Header("Storm & Flares")]
+        [SerializeField] ParticleSystem rainParticles;
+        [SerializeField] Light[] flareLights;
+        [SerializeField] ParticleSystem[] flareParticles;
+        [SerializeField] float extractionCountdown = 90f;
+        [SerializeField] bool allowKeyboardTestTrigger = true;
+
+        public bool FinaleActive { get; private set; }
+        public bool HelicopterLanded { get; private set; }
+        public float TimeRemaining { get; private set; }
+
+        public event Action<bool> OnFinaleStateChanged;
+        public event Action<float> OnTimerUpdated;
+        public event Action OnEscaped;
+
+        HelicopterBoardTrigger _boardTrigger;
+        float _nextLightningTime;
+
+        void Awake()
+        {
+            if (helicopterRoot != null)
+            {
+                helicopterRoot.SetActive(false);
+                _boardTrigger = helicopterRoot.GetComponentInChildren<HelicopterBoardTrigger>(true);
+                if (_boardTrigger != null) _boardTrigger.SetReady(false, this);
+            }
+            SetFlares(false);
+            if (rainParticles != null) rainParticles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+        }
+
+        void Start()
+        {
+            if (QuestState.TowerActivated)
+                TriggerStormFinale();
+        }
+
+        void Update()
+        {
+            if (allowKeyboardTestTrigger && !FinaleActive && Keyboard.current != null && Keyboard.current.tKey.wasPressedThisFrame)
+                TriggerStormFinale();
+
+            if (!FinaleActive || QuestState.Escaped) return;
+
+            if (mainRotorPivot != null && helicopterRoot != null)
+                mainRotorPivot.Rotate(helicopterRoot.transform.up, 920f * Time.deltaTime, Space.World);
+            if (tailRotorPivot != null && helicopterRoot != null)
+                tailRotorPivot.Rotate(helicopterRoot.transform.right, 1450f * Time.deltaTime, Space.World);
+
+            if (!HelicopterLanded)
+            {
+                TimeRemaining = Mathf.Max(0f, TimeRemaining - Time.deltaTime);
+                OnTimerUpdated?.Invoke(TimeRemaining);
+            }
+
+            if (Time.time >= _nextLightningTime)
+            {
+                _nextLightningTime = Time.time + UnityEngine.Random.Range(6f, 13f);
+                StartCoroutine(LightningFlashRoutine());
+            }
+        }
+
+        public void TriggerStormFinale()
+        {
+            if (FinaleActive) return;
+            FinaleActive = true;
+            QuestState.TowerActivated = true;
+            TimeRemaining = extractionCountdown;
+            _nextLightningTime = Time.time + 3.5f;
+
+            // Storm atmosphere
+            RenderSettings.fogColor = GamoraPalette.StormFog;
+            RenderSettings.fogDensity = 0.011f;
+            if (RenderSettings.sun != null)
+            {
+                RenderSettings.sun.intensity = 0.55f;
+                RenderSettings.sun.color = GamoraPalette.CampSkyHorizon;
+            }
+            if (rainParticles != null) rainParticles.Play();
+            SetFlares(true);
+
+            CampAudioSynth.Instance?.SetStormActive(true, 0.7f);
+            CampAudioSynth.Instance?.PlayThunder();
+            OnFinaleStateChanged?.Invoke(true);
+
+            StartCoroutine(DescendRoutine());
+        }
+
+        public void BoardAndEscape()
+        {
+            if (!HelicopterLanded || QuestState.Escaped) return;
+            QuestState.Escaped = true;
+            QuestState.NotifyChanged();
+            OnEscaped?.Invoke();
+
+            var fpc = FindAnyObjectByType<FirstPersonController>();
+            if (fpc != null) fpc.enabled = false;
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
+
+            StartCoroutine(TakeoffRoutine());
+        }
+
+        IEnumerator DescendRoutine()
+        {
+            if (helicopterRoot == null) yield break;
+
+            Vector3 start = approachStart != null ? approachStart.position : new Vector3(0f, 30f, 65f);
+            Vector3 end = helipadTarget != null ? helipadTarget.position : new Vector3(0f, 0.35f, 22f);
+
+            helicopterRoot.SetActive(true);
+            helicopterRoot.transform.position = start;
+            // Nose faces local -Z in LowPolyHelicopter.fbx -> yaw ~0..20 deg faces toward South/Helipad
+            helicopterRoot.transform.rotation = Quaternion.Euler(6f, -15f, 0f);
+            Quaternion startRot = helicopterRoot.transform.rotation;
+            Quaternion landRot = Quaternion.Euler(0f, -22f, 0f);
+
+            float t = 0f;
+            while (t < descentDuration)
+            {
+                t += Time.deltaTime;
+                float u = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t / descentDuration));
+                Vector3 pos = Vector3.Lerp(start, end, u);
+                pos.y += Mathf.Sin(u * Mathf.PI) * 1.5f;
+                helicopterRoot.transform.position = pos;
+                helicopterRoot.transform.rotation = Quaternion.Slerp(startRot, landRot, u);
+                yield return null;
+            }
+
+            helicopterRoot.transform.position = end;
+            helicopterRoot.transform.rotation = landRot;
+            HelicopterLanded = true;
+            if (_boardTrigger != null) _boardTrigger.SetReady(true, this);
+        }
+
+        IEnumerator TakeoffRoutine()
+        {
+            if (helicopterRoot == null) yield break;
+            Vector3 start = helicopterRoot.transform.position;
+            Vector3 end = start + new Vector3(-20f, 35f, -45f);
+            float t = 0f;
+            while (t < 6f)
+            {
+                t += Time.deltaTime;
+                float u = Mathf.Clamp01(t / 6f);
+                helicopterRoot.transform.position = Vector3.Lerp(start, end, u * u);
+                yield return null;
+            }
+        }
+
+        IEnumerator LightningFlashRoutine()
+        {
+            if (RenderSettings.sun == null) yield break;
+            float baseInt = RenderSettings.sun.intensity;
+            RenderSettings.sun.intensity = 2.8f;
+            yield return new WaitForSeconds(0.08f);
+            RenderSettings.sun.intensity = baseInt;
+            yield return new WaitForSeconds(0.07f);
+            RenderSettings.sun.intensity = 2.1f;
+            yield return new WaitForSeconds(0.06f);
+            RenderSettings.sun.intensity = baseInt;
+            CampAudioSynth.Instance?.PlayThunder();
+        }
+
+        void SetFlares(bool active)
+        {
+            if (flareLights != null)
+            {
+                foreach (var l in flareLights)
+                    if (l != null) l.enabled = active;
+            }
+            if (flareParticles != null)
+            {
+                foreach (var ps in flareParticles)
+                {
+                    if (ps == null) continue;
+                    if (active) ps.Play();
+                    else ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+                }
+            }
+        }
+    }
+
+    public class HelicopterBoardTrigger : MonoBehaviour, IInteractable
+    {
+        HelicopterFinaleController _controller;
+        bool _ready;
+
+        public string PromptText => _ready ? "Board Rescue Helicopter — Escape Island" : "Helicopter Descending...";
+
+        public void SetReady(bool ready, HelicopterFinaleController controller)
+        {
+            _ready = ready;
+            _controller = controller;
+        }
+
+        public void Interact(GameObject interactor)
+        {
+            if (_ready && _controller != null)
+                _controller.BoardAndEscape();
+        }
+    }
+}

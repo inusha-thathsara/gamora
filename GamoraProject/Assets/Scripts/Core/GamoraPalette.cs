@@ -30,6 +30,15 @@ namespace Gamora.Core
         public static readonly Color HudMuted       = Hex(0xB6C2C4);
         public static readonly Color FadeBlack      = Hex(0x0A0E10, 1.0f);
 
+        // Army Camp & Timed Storm Extraction
+        public static readonly Color CampSkyDusk    = Hex(0x28414E);
+        public static readonly Color CampSkyHorizon = Hex(0x5E7E7D);
+        public static readonly Color CampFogTeal    = Hex(0x254952);
+        public static readonly Color CampSunDusk    = Hex(0xE8B987);
+        public static readonly Color LanternAmber   = Hex(0xFFB347);
+        public static readonly Color FlareRed       = Hex(0xFF3E29);
+        public static readonly Color StormFog       = Hex(0x162930);
+
         public static Color Hex(int rgb, float a = 1f) => new(
             ((rgb >> 16) & 0xFF) / 255f,
             ((rgb >> 8) & 0xFF) / 255f,
