@@ -12,6 +12,7 @@ namespace Gamora.Inventory
     public class Inventory : MonoBehaviour
     {
         [SerializeField] List<ItemData> knownItems = new();
+        [SerializeField] List<string> startingItems = new();
 
         readonly Dictionary<string, int> _counts = new();
         readonly Dictionary<string, ItemData> _catalog = new();
@@ -25,6 +26,11 @@ namespace Gamora.Inventory
             {
                 if (item != null && !string.IsNullOrEmpty(item.id))
                     _catalog[item.id] = item;
+            }
+            foreach (var id in startingItems)
+            {
+                if (!string.IsNullOrEmpty(id))
+                    _counts[id] = GetCount(id) + 1;
             }
         }
 
