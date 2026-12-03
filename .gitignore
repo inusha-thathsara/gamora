@@ -44,3 +44,8 @@ crashlytics-build.properties
 GamoraProject/Assets/Captures/
 GamoraProject/Assets/Captures.meta
 *.blend1
+
+# Local-only asset & scene generation scripts (keep on disk, do not push)
+BlenderModels/*.py
+GamoraProject/Assets/Scripts/Editor/
+GamoraProject/Assets/Scripts/Editor.meta
