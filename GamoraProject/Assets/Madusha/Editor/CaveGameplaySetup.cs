@@ -16,12 +16,13 @@ namespace Gamora.Editor
     {
         const string Root = "CaveGameplay";
         const string M = "Assets/Madusha/Models/Cave/";
+        const string H = "Assets/Madusha/Models/Horror/";
         // same path as JungleCaveBuilder (offsets from the mountain mouth, x = sideways, y = forward)
         static readonly Vector2[] ControlOffsets =
         { new Vector2(0,-3), new Vector2(0,4), new Vector2(5,10), new Vector2(14,14), new Vector2(24,15), new Vector2(32,18), new Vector2(38,21),
           new Vector2(45,19), new Vector2(49,12), new Vector2(50,4), new Vector2(48,-3) };
 
-        static List<Vector3> _path; static List<float> _len;
+        static List<Vector3> _path; static List<float> _len; static bool _spikeNoteDone;
 
         [MenuItem("Gamora/Madusha/Set Up Cave Gameplay")]
         public static void Build()
@@ -30,7 +31,7 @@ namespace Gamora.Editor
             var chamber = GameObject.Find("CraftingSpot");
             if (entrance == null)
             { EditorUtility.DisplayDialog("Cave Gameplay", "Open the Jungle scene first.", "OK"); return; }
-            var old = GameObject.Find(Root); if (old != null) Undo.DestroyObjectImmediate(old);
+            MadushaEditorUtil.DeleteRoots(Root);
             bool backfaces = Physics.queriesHitBackfaces;
             Physics.queriesHitBackfaces = true;      // the tunnel mesh may face outward
             Physics.SyncTransforms();
@@ -40,6 +41,7 @@ namespace Gamora.Editor
 
         static void BuildInner(GameObject entrance, GameObject chamber)
         {
+            _spikeNoteDone = false;
             var root = new GameObject(Root); Undo.RegisterCreatedObjectUndo(root, "Cave Gameplay");
 
             BuildPath(entrance.transform.position + new Vector3(0, -0.05f, 3f));
@@ -90,17 +92,49 @@ namespace Gamora.Editor
                 AddLight(g.transform, p + Vector3.up * 0.8f, isCrystal ? new Color(0.2f, 1f, 0.9f) : new Color(0.5f, 1f, 0.2f), 4.5f, 1.2f);
             }
 
-            // ---------- traps between the rest chamber and the fuse chamber ----------
+            // ---------- crystal door sealing the fuse chamber ----------
+            float sDoor = total - 13f;
+            var door = Door(root.transform, sDoor);
+
+            // ---------- notes in the cave ----------
+            var caveNotes = new GameObject("Notes"); caveNotes.transform.SetParent(root.transform);
+            MadushaEditorUtil.SpawnNote(caveNotes.transform, Floor(cc + cr * 1.2f - cf * 1.6f), "Sgt. Fernando",
+                "This fire is the only safe place. Rest here.\n\nThe fuse door has an old stone lock. Three small glowing crystals in the tunnel walls wake it up. I hid them well.\n\nKumara knew the symbol order. He went into the jungle and never came back.");
+            {
+                PathAt(sDoor - 1.5f, out var nc, out var nf);
+                MadushaEditorUtil.SpawnNote(caveNotes.transform, Floor(nc - nf * 2.5f + Vector3.Cross(Vector3.up, nf) * 1.5f), "Sgt. Fernando - last entry",
+                    "The fuse is behind this wall.\n\nIf you're reading this, finish what we couldn't. Fix the tower. Send the signal.\n\nDon't let the jungle keep you.");
+            }
+
+            // ---------- traps between the rest chamber and the door ----------
             var traps = new GameObject("Traps"); traps.transform.SetParent(root.transform);
-            float left = total - sChamber;
-            // order of traps after the camp (fractions of the remaining tunnel)
-            Spike(traps.transform, sChamber + left * 0.16f);
-            Rock(traps.transform, sChamber + left * 0.27f);
-            Gas(traps.transform, sChamber + left * 0.38f);
-            Spike(traps.transform, sChamber + left * 0.50f);
-            Gas(traps.transform, sChamber + left * 0.60f);
-            Rock(traps.transform, sChamber + left * 0.70f);
-            Spike(traps.transform, sChamber + left * 0.78f);
+            float left = (sDoor - 4f) - sChamber;
+            Spike(traps.transform, sChamber + left * 0.14f);
+            Rock(traps.transform, sChamber + left * 0.26f);
+            Gas(traps.transform, sChamber + left * 0.40f);
+            Spike(traps.transform, sChamber + left * 0.55f);
+            Gas(traps.transform, sChamber + left * 0.70f);
+            Rock(traps.transform, sChamber + left * 0.84f);
+            Spike(traps.transform, sChamber + left * 0.97f);
+
+            // 3 puzzle crystals hidden against the walls between the camp and the door
+            var puzzle = new GameObject("PuzzleCrystals"); puzzle.transform.SetParent(root.transform);
+            int sideSign = -1;
+            foreach (var f in new[] { 0.2f, 0.62f, 0.9f })
+            {
+                PathAt(sChamber + left * f, out var pc, out var pf);
+                var dir = Vector3.Cross(Vector3.up, pf).normalized * sideSign; sideSign = -sideSign;
+                var o = Floor(pc) + Vector3.up * 0.8f;
+                Vector3 p3 = Physics.Raycast(o, dir, out var hh, 12f) ? Floor(hh.point - dir * 0.7f) : Floor(pc + dir * 2.2f);
+                var cg = Spawn(M + "CrystalCluster_A.fbx", p3, Quaternion.Euler(0, Random.Range(0, 360), 0), puzzle.transform);
+                cg.name = "PuzzleCrystal";
+                cg.transform.localScale = Vector3.one * 0.45f;                       // small, easy to miss
+                AddBox(cg, new Vector3(0, 0.8f, 0), new Vector3(2.4f, 2.4f, 2.4f), false);   // (x0.45 = ~1 m box to aim at)
+                var pzc = cg.AddComponent<PuzzleCrystal>();
+                pzc.glow = AddLight(cg.transform, p3 + Vector3.up * 0.5f, new Color(0.2f, 0.4f, 0.6f), 2.5f, 0.35f);
+                pzc.door = door; door.crystals.Add(pzc);
+            }
+
             float sFuse = total - 4.5f;
             // glowing crystals around the fuse chamber
             PathAt(sFuse, out var xc, out var xf);
@@ -133,6 +167,49 @@ namespace Gamora.Editor
             Debug.Log($"Cave gameplay placed. Tunnel length {total:F0} m, rest chamber at {sChamber:F0} m, fuse at {sFuse:F0} m.");
         }
 
+        static CrystalDoor Door(Transform parent, float s)
+        {
+            PathAt(s, out var dc, out var df);
+            var dp = Floor(dc);
+            float ceil = Physics.Raycast(dp + Vector3.up * 0.5f, Vector3.up, out var ch, 15f) ? ch.point.y - dp.y : 5f;
+            float half = 4f;
+            var right = Vector3.Cross(Vector3.up, df).normalized;
+            if (Physics.Raycast(dp + Vector3.up * 1f, right, out var hr, 10f) && Physics.Raycast(dp + Vector3.up * 1f, -right, out var hl, 10f))
+                half = (hr.distance + hl.distance) * 0.5f;
+            var g = new GameObject("CrystalDoor"); g.transform.SetParent(parent);
+            g.transform.position = dp; g.transform.rotation = Quaternion.LookRotation(df, Vector3.up);
+            // three big rock slabs stacked to fill the tunnel
+            for (int i = 0; i < 3; i++)
+            {
+                var r = Spawn(M + "CaveRock_C.fbx", dp + right * (i - 1) * half * 0.6f + Vector3.up * -0.3f, Quaternion.LookRotation(df, Vector3.up) * Quaternion.Euler(0, Random.Range(-10f, 10f), 0), g.transform);
+                r.transform.localScale = new Vector3(1.1f, (ceil + 0.5f) / 2.8f, 1.1f);
+            }
+            var b = g.AddComponent<BoxCollider>(); b.center = new Vector3(0, ceil * 0.5f, 0); b.size = new Vector3(half * 2f + 0.5f, ceil + 0.5f, 1.6f);
+            // glowing rune light so the player notices it
+            AddLight(g.transform, dp - df * 1.2f + Vector3.up * 2.5f, new Color(0.3f, 0.8f, 1f), 5f, 1.2f);
+            var d = g.AddComponent<CrystalDoor>();
+            // stone symbol lock on the front of the door (sinks with it)
+            var panel = Spawn(H + "SymbolLock_Panel.fbx", dp - df * 0.95f + Vector3.up * 0.55f, Quaternion.LookRotation(-df, Vector3.up), g.transform);
+            var lk = panel.AddComponent<SymbolLock>(); lk.door = d; d.symbolLock = lk;
+            var dials = new System.Collections.Generic.List<SymbolDial>();
+            for (int i = 0; i < 4; i++)
+            {
+                var dial = Spawn(H + "SymbolLock_Dial.fbx", Vector3.zero, Quaternion.identity, panel.transform);
+                dial.transform.localPosition = new Vector3(0.66f - i * 0.44f, 0.45f, 0.2f);
+                dial.transform.localRotation = Quaternion.Euler(0, 60f * Random.Range(1, 6), 0);   // start scrambled
+                var bc = dial.AddComponent<BoxCollider>(); bc.size = new Vector3(0.42f, 0.36f, 0.42f);
+                dials.Add(dial.AddComponent<SymbolDial>());
+            }
+            lk.dials = dials.ToArray();
+            AddLight(panel.transform, panel.transform.position - df * 0.8f + Vector3.up * 0.6f, new Color(0.3f, 0.85f, 1f), 3f, 0.8f);
+            // trigger in front of the door -> "find 3 crystals" objective
+            var t = new GameObject("Trigger_Door"); t.transform.SetParent(g.transform);
+            t.transform.position = dp - df * 4f + Vector3.up * 1.5f; t.transform.rotation = g.transform.rotation;
+            AddBox(t, Vector3.zero, new Vector3(half * 2f, 3f, 2f), true);
+            t.AddComponent<ObjectiveTrigger>().id = "door";
+            return d;
+        }
+
         static void Spike(Transform parent, float s)
         {
             PathAt(s, out var sc, out var sf);
@@ -143,7 +220,13 @@ namespace Gamora.Editor
             var plate = Spawn(M + "PressurePlate.fbx", sp + sf * -0.2f, srot, g.transform);
             AddBox(plate, new Vector3(0, 0.4f, 0), new Vector3(1.6f, 0.8f, 1.6f), true);
             var st = plate.AddComponent<SpikeTrap>(); st.spikes = spikes.transform;
-            Spawn(M + "BonesPile.fbx", Floor(sc + Vector3.Cross(Vector3.up, sf) * 1.6f + sf * 1.2f), Quaternion.Euler(0, Random.Range(0, 360), 0), g.transform);
+            var bonesPos = Floor(sc + Vector3.Cross(Vector3.up, sf) * 1.6f + sf * 1.2f);
+            Spawn(M + "BonesPile.fbx", bonesPos, Quaternion.Euler(0, Random.Range(0, 360), 0), g.transform);
+            if (!_spikeNoteDone)
+            {
+                _spikeNoteDone = true;
+                MadushaEditorUtil.SpawnNote(g.transform, bonesPos + sf * 0.6f, "Scribbled in blood", "the plate clicked.\n\ni didn't move fast enough.\n\ntell my mother");
+            }
         }
         static void Rock(Transform parent, float s)
         {

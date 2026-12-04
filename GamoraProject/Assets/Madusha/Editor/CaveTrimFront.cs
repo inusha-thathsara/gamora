@@ -37,9 +37,16 @@ namespace Gamora.Editor
             var tt = tunnel.transform;
 
             var verts = original.vertices;
+            Vector3 right = Vector3.Cross(Vector3.up, fwd).normalized;
             var along = new float[verts.Length];
             for (int i = 0; i < verts.Length; i++)
-                along[i] = Vector3.Dot(tt.TransformPoint(verts[i]) - start, fwd);
+            {
+                var d = tt.TransformPoint(verts[i]) - start;
+                along[i] = Vector3.Dot(d, fwd);
+                // only the part right at the entrance can be cut: anything more than 10 m to the side
+                // (e.g. the far end of the cave that curves back toward the front) is always kept
+                if (Mathf.Abs(Vector3.Dot(d, right)) > 10f) along[i] = float.MaxValue;
+            }
 
             var mesh = Object.Instantiate(original);
             mesh.name = "CaveTunnel_Trimmed";
@@ -59,7 +66,22 @@ namespace Gamora.Editor
             mesh.RecalculateBounds();
 
             var existing = AssetDatabase.LoadAssetAtPath<Mesh>(TrimmedMeshPath);
-            if (existing != null) { EditorUtility.CopySerialized(mesh, existing); mesh = existing; }
+            if (existing != null)
+            {
+                // rebuild the existing asset properly so Unity also refreshes what it DRAWS
+                existing.Clear();
+                existing.indexFormat = mesh.indexFormat;
+                existing.SetVertices(mesh.vertices);
+                existing.SetNormals(mesh.normals);
+                existing.SetUVs(0, mesh.uv);
+                existing.subMeshCount = mesh.subMeshCount;
+                for (int sm = 0; sm < mesh.subMeshCount; sm++) existing.SetTriangles(mesh.GetTriangles(sm), sm);
+                existing.RecalculateBounds();
+                existing.UploadMeshData(false);
+                EditorUtility.SetDirty(existing);
+                Object.DestroyImmediate(mesh);
+                mesh = existing;
+            }
             else AssetDatabase.CreateAsset(mesh, TrimmedMeshPath);
             AssetDatabase.SaveAssets();
 

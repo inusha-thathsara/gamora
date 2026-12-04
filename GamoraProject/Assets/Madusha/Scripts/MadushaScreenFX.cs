@@ -1,6 +1,7 @@
 using System.Collections;
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.InputSystem;
 
 namespace Gamora.Madusha
 {
@@ -12,6 +13,10 @@ namespace Gamora.Madusha
     {
         static MadushaScreenFX _inst;
         Image _fade; Text _msg; Coroutine _msgRoutine;
+        GameObject _note; Text _noteTitle, _noteBody;
+        float _noteClosedAt = -10f;
+        public bool NoteOpen => _note != null && _note.activeSelf;
+        public bool NoteBlocksInteract => NoteOpen || Time.unscaledTime - _noteClosedAt < 0.3f;
 
         public static MadushaScreenFX I
         {
@@ -45,6 +50,49 @@ namespace Gamora.Madusha
             _msg.fontSize = 30; _msg.alignment = TextAnchor.MiddleCenter; _msg.color = new Color(1f, 0.92f, 0.75f, 0f);
             _msg.raycastTarget = false;
             var sh = m.AddComponent<Shadow>(); sh.effectColor = new Color(0, 0, 0, 0.8f); sh.effectDistance = new Vector2(2, -2);
+
+            // note overlay (old paper)
+            _note = new GameObject("Note", typeof(RectTransform), typeof(Image));
+            _note.transform.SetParent(transform, false);
+            var nr = (RectTransform)_note.transform; nr.anchorMin = new Vector2(0.28f, 0.12f); nr.anchorMax = new Vector2(0.72f, 0.88f); nr.offsetMin = nr.offsetMax = Vector2.zero;
+            _note.GetComponent<Image>().color = new Color(0.86f, 0.8f, 0.64f, 0.97f);
+            _noteTitle = MakeText(_note.transform, new Vector2(0.08f, 0.84f), new Vector2(0.92f, 0.95f), 30, FontStyle.Bold);
+            _noteBody = MakeText(_note.transform, new Vector2(0.08f, 0.1f), new Vector2(0.92f, 0.82f), 22, FontStyle.Italic);
+            _noteBody.alignment = TextAnchor.UpperLeft;
+            var hint = MakeText(_note.transform, new Vector2(0.08f, 0.02f), new Vector2(0.92f, 0.09f), 16, FontStyle.Normal);
+            hint.text = "[E] / [Esc]  close"; hint.color = new Color(0.25f, 0.2f, 0.15f, 0.8f);
+            _note.SetActive(false);
+        }
+
+        Text MakeText(Transform parent, Vector2 min, Vector2 max, int size, FontStyle style)
+        {
+            var g = new GameObject("Text", typeof(RectTransform), typeof(Text));
+            g.transform.SetParent(parent, false);
+            var r = (RectTransform)g.transform; r.anchorMin = min; r.anchorMax = max; r.offsetMin = r.offsetMax = Vector2.zero;
+            var t = g.GetComponent<Text>(); t.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            t.fontSize = size; t.fontStyle = style; t.color = new Color(0.18f, 0.12f, 0.08f); t.alignment = TextAnchor.MiddleCenter;
+            t.horizontalOverflow = HorizontalWrapMode.Wrap; t.verticalOverflow = VerticalWrapMode.Overflow; t.raycastTarget = false;
+            return t;
+        }
+
+        public void ShowNote(string title, string body)
+        {
+            _noteTitle.text = title; _noteBody.text = body;
+            _note.SetActive(true);
+            Time.timeScale = 0f;
+            JungleAmbience.I?.PlayPaper();
+        }
+
+        void Update()
+        {
+            if (!NoteOpen) return;
+            var kb = Keyboard.current;
+            if (kb != null && Time.unscaledTime > 0 && (kb.eKey.wasPressedThisFrame || kb.escapeKey.wasPressedThisFrame))
+            {
+                _note.SetActive(false);
+                Time.timeScale = 1f;
+                _noteClosedAt = Time.unscaledTime;
+            }
         }
 
         public void Message(string text, float seconds = 2.5f)

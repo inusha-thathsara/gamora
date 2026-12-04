@@ -24,6 +24,7 @@ namespace Gamora.Madusha
             var stats = interactor.GetComponentInParent<PlayerStats>();
             if (stats == null || stats.IsDead) return;
             _nextUse = Time.time + cooldown;
+            DeathRespawn.I?.SetCheckpointHere();
             StartCoroutine(Rest(stats, interactor));
         }
 

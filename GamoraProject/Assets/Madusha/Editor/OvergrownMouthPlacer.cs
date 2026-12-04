@@ -40,10 +40,7 @@ namespace Gamora.Editor
             if (imp != null && !imp.isReadable) { imp.isReadable = true; imp.SaveAndReimport(); curtain = AssetDatabase.LoadAssetAtPath<GameObject>(CurtainPath); }
 
             foreach (var n in new[] { RootName, "CaveMouth_Demon", "CaveMouth_Rocks", PlugName, "CaveMouth_Backstop" })
-            {
-                var old = GameObject.Find(n);
-                if (old != null) Undo.DestroyObjectImmediate(old);
-            }
+                MadushaEditorUtil.DeleteRoots(n);
 
             Vector3 inward = cave.transform.forward; inward.y = 0f; inward.Normalize();
             Vector3 pos = entrance.transform.position + inward * AlongTunnel;

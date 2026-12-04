@@ -18,6 +18,7 @@ namespace Gamora.Editor
         const string J = "Assets/Models/Jungle/";          // friend's food / plant models (read only)
         const string MJ = "Assets/Madusha/Models/Jungle/";  // creepy trees
         const string MC = "Assets/Madusha/Models/Cave/";    // bones, lantern
+        const string H = "Assets/Madusha/Models/Horror/";   // skeleton, machete
         const float StartDepth = 0.08f, EndDepth = 0.78f;   // stay away from the beach gate and the cave mouth
 
         static Terrain _t; static System.Random _r;
@@ -28,7 +29,7 @@ namespace Gamora.Editor
         {
             _t = JungleTerrainGenerator.FindTargetTerrain();
             if (_t == null) { EditorUtility.DisplayDialog("Jungle Gameplay", "Open the Jungle scene first.", "OK"); return; }
-            var old = GameObject.Find(Root); if (old != null) Undo.DestroyObjectImmediate(old);
+            MadushaEditorUtil.DeleteRoots(Root);
             _r = new System.Random(4242);
             MakeReadable(MJ + "CreepyTree_A_Vines.fbx"); MakeReadable(MJ + "CreepyTree_B_Vines.fbx"); MakeReadable(MJ + "CreepyTree_C_Vines.fbx");
 
@@ -77,6 +78,42 @@ namespace Gamora.Editor
                 for (int i = 0; i < 2; i++) Pickup(g, "berries", Around(g.position, 0.5f, 1.2f));   // reward in the middle
                 Pickup(g, "apple", g.position);
             });
+
+            // 5) lots more food / items all over the walkable jungle (not just the path)
+            var wild = Child(root, "WildPickups"); int placed = 0;
+            for (int tries = 0; tries < 600 && placed < 30; tries++)
+            {
+                float d = R(StartDepth, EndDepth);
+                var p = PathSide(d, _r.Next(2) == 0 ? 1 : -1, R(5f, 38f));
+                var onPath = PathSide(d, 0, 0);
+                if (Mathf.Abs(p.y - onPath.y) > 2.5f) continue;            // too high: that's the mountains
+                Pickup(wild.transform, ids[_r.Next(ids.Length)], p); placed++;
+            }
+
+            // 6) horror notes from the lost army crew
+            var notes = Child(root, "Notes");
+            MadushaEditorUtil.SpawnNote(notes.transform, PathSide(0.15f, 1, 2.2f), "Pvt. Silva - Day 3",
+                "The chopper went down in the storm.\n\nSergeant says the radio tower on the mountain can still call for help. We need a fuse, fuel and a power cable.\n\nThe jungle is quiet. Too quiet.");
+            MadushaEditorUtil.SpawnNote(notes.transform, PathSide(0.40f, -1, 2.4f), "Pvt. Silva - Day 4",
+                "Something follows us after sunset.\n\nRed eyes between the trees. When you look straight at them, they're gone.\n\nPerera says it's monkeys.\nMonkeys don't growl.");
+            var camp = GameObject.Find("DeadCamp");
+            MadushaEditorUtil.SpawnNote(notes.transform, camp != null ? Around(camp.transform.position, 0.8f, 1.5f) : PathSide(0.45f, -1, 9f), "Cpl. Perera",
+                "Don't rest near the dead trees.\n\nThe thorns moved. I swear the thorns MOVED.\n\nSilva is gone. Only his boots are left.");
+            MadushaEditorUtil.SpawnNote(notes.transform, PathSide(0.75f, 1, 2.4f), "Sgt. Fernando",
+                "We stored the spare fuses in the old supply cave, north past the dead trees.\n\nI rigged it with traps to keep looters out: spike plates, loose rocks, the gas vents.\n\nMind your step.");
+
+            // 7) Kumara's skeleton near the cave entrance, against a creepy tree, machete in the dirt, the lock code note
+            var dead = Child(root, "DeadSoldier");
+            // right before the cave: the last thing the player sees before going in
+            var sp = PathSide(0.77f, -1, 6.5f); var toPath = PathSide(0.77f, 0, 0) - sp; toPath.y = 0;
+            var face = Quaternion.LookRotation(toPath.normalized, Vector3.up);      // models face +Z: he sits looking at the path
+            CreepyTree(dead.transform, sp - toPath.normalized * 0.9f, false);
+            var sk = Spawn(H + "Skeleton_Slumped.fbx", sp, dead.transform, face);
+            var mpos = sp + face * new Vector3(0.6f, 0, 0.5f); mpos.y = _t.SampleHeight(mpos) + _t.transform.position.y - 0.12f;
+            var mach = Spawn(H + "Machete.fbx", mpos, dead.transform, face * Quaternion.Euler(12, 0, 18));
+            AddLight(sk.transform, sp + Vector3.up * 1.2f + face * Vector3.forward * 0.8f, new Color(0.6f, 0.7f, 1f), 4f, 0.9f);   // cold moonlight
+            MadushaEditorUtil.SpawnNote(dead.transform, sp + face * new Vector3(-0.5f, 0, 0.7f), "Kumara",
+                "If anyone finds this... I couldn't reach the cave.\n\nThe old ones carved a lock on the fuse door. I wrote the order so I won't forget:\n\nfirst the EYE that watches us,\nthen the MOON it hides behind,\nthen the MOUNTAIN where the tower stands,\nlast the SUN we'll never see again.\n\nBeware the walkers in the dark. If you hear footsteps behind you, don't run.\nTurn around and LOOK. They hate being seen.");
 
             Selection.activeGameObject = root;
             UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(root.scene);

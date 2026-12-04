@@ -36,6 +36,8 @@ namespace Gamora.Madusha
         {
             if (pulseLight) pulseLight.intensity = _baseIntensity * (0.6f + 0.4f * Mathf.Sin(Time.time * pulseSpeed));
             if (_inside == null || _inside.IsDead) return;
+            var col = GetComponent<Collider>();
+            if (col != null && !col.bounds.Contains(_inside.transform.position)) { _inside = null; return; }   // e.g. respawned elsewhere
             _inside.TakeDamage(damagePerSecond * Time.deltaTime);
             _flashTimer -= Time.deltaTime;
             if (_flashTimer <= 0f) { MadushaScreenFX.I.HurtFlash(); _flashTimer = 1.2f; }
