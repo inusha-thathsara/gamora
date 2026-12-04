@@ -1,0 +1,176 @@
+using System.Collections.Generic;
+using UnityEditor;
+using UnityEngine;
+using Gamora.Madusha;
+using Gamora.World;
+
+namespace Gamora.Editor
+{
+    /// <summary>
+    /// Menu: Gamora > Madusha > Set Up Jungle Gameplay
+    /// Fills the jungle along the real path: creepy trees (some sting when you get close),
+    /// poison plants, fruit / items to pick up, and 3 side clearings to explore.
+    /// Everything goes under "JungleGameplay". Safe to run again: it rebuilds.
+    /// </summary>
+    public static class JungleGameplaySetup
+    {
+        const string Root = "JungleGameplay";
+        const string J = "Assets/Models/Jungle/";          // friend's food / plant models (read only)
+        const string MJ = "Assets/Madusha/Models/Jungle/";  // creepy trees
+        const string MC = "Assets/Madusha/Models/Cave/";    // bones, lantern
+        const float StartDepth = 0.08f, EndDepth = 0.78f;   // stay away from the beach gate and the cave mouth
+
+        static Terrain _t; static System.Random _r;
+        static float R(float a, float b) => a + (float)_r.NextDouble() * (b - a);
+
+        [MenuItem("Gamora/Madusha/Set Up Jungle Gameplay")]
+        public static void Build()
+        {
+            _t = JungleTerrainGenerator.FindTargetTerrain();
+            if (_t == null) { EditorUtility.DisplayDialog("Jungle Gameplay", "Open the Jungle scene first.", "OK"); return; }
+            var old = GameObject.Find(Root); if (old != null) Undo.DestroyObjectImmediate(old);
+            _r = new System.Random(4242);
+            MakeReadable(MJ + "CreepyTree_A_Vines.fbx"); MakeReadable(MJ + "CreepyTree_B_Vines.fbx"); MakeReadable(MJ + "CreepyTree_C_Vines.fbx");
+
+            var root = new GameObject(Root); Undo.RegisterCreatedObjectUndo(root, "Jungle Gameplay");
+            var trees = Child(root, "CreepyTrees"); var plants = Child(root, "PoisonPlants");
+            var food = Child(root, "Pickups"); var clear = Child(root, "Clearings");
+
+            // 1) creepy trees in the darker second half of the path, both sides; every 3rd one stings
+            int n = 0;
+            for (float d = 0.30f; d < EndDepth; d += 0.035f)
+            {
+                int side = (n % 2 == 0) ? 1 : -1;
+                var p = PathSide(d, side, R(5f, 9f));
+                CreepyTree(trees.transform, p, n % 3 == 0);
+                n++;
+            }
+            // 2) poison plants right at the path edges (glowing, hurt on touch)
+            for (float d = StartDepth + 0.06f; d < EndDepth; d += 0.07f)
+                PoisonPlant(plants.transform, PathSide(d + R(-0.01f, 0.01f), _r.Next(2) == 0 ? 1 : -1, R(2.6f, 3.6f)));
+            // 3) food / items scattered beside the path
+            string[] ids = { "apple", "berries", "coconut", "cloth_scrap" };
+            for (float d = StartDepth; d < EndDepth; d += 0.045f)
+            {
+                var id = ids[_r.Next(ids.Length)];
+                Pickup(food.transform, id, PathSide(d, _r.Next(2) == 0 ? 1 : -1, R(1.8f, 3.2f)));
+            }
+            // 4) side clearings: small detours worth exploring
+            Clearing(clear.transform, "FruitGrove", 0.22f, 1, g =>
+            {
+                for (int i = 0; i < 3; i++) Pickup(g, "apple", Around(g.position, 1.5f, 3f));
+                for (int i = 0; i < 3; i++) Pickup(g, "berries", Around(g.position, 1.5f, 3.5f));
+                for (int i = 0; i < 2; i++) Pickup(g, "coconut", Around(g.position, 1f, 2.5f));
+            });
+            Clearing(clear.transform, "DeadCamp", 0.45f, -1, g =>
+            {
+                Spawn(MC + "BonesPile.fbx", Around(g.position, 0.5f, 1f), g);
+                var lan = Spawn(MC + "OldLantern.fbx", Around(g.position, 1f, 1.5f), g);
+                AddLight(lan.transform, lan.transform.position + Vector3.up * 0.2f, new Color(1f, 0.65f, 0.3f), 5f, 1.2f);
+                for (int i = 0; i < 3; i++) Pickup(g, "cloth_scrap", Around(g.position, 1f, 3f));
+                Pickup(g, "coconut", Around(g.position, 1.5f, 3f));
+                for (int i = 0; i < 3; i++) CreepyTree(g, Around(g.position, 5f, 7f), true);
+            });
+            Clearing(clear.transform, "PoisonGarden", 0.65f, 1, g =>
+            {
+                for (int i = 0; i < 6; i++) PoisonPlant(g, Around(g.position, 1.5f, 4f));
+                for (int i = 0; i < 2; i++) Pickup(g, "berries", Around(g.position, 0.5f, 1.2f));   // reward in the middle
+                Pickup(g, "apple", g.position);
+            });
+
+            Selection.activeGameObject = root;
+            UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(root.scene);
+            Debug.Log("Jungle gameplay placed: creepy trees, poison plants, pickups and 3 clearings (FruitGrove, DeadCamp, PoisonGarden).");
+        }
+
+        // ---------- builders ----------
+        static void CreepyTree(Transform parent, Vector3 pos, bool stings)
+        {
+            string v = "ABC"[_r.Next(3)].ToString();
+            var rot = Quaternion.Euler(0, R(0, 360), 0);
+            var t = Spawn(MJ + "CreepyTree_" + v + ".fbx", pos, parent, rot);
+            t.transform.localScale = Vector3.one * R(0.9f, 1.25f);
+            foreach (var mf in t.GetComponentsInChildren<MeshFilter>()) mf.gameObject.AddComponent<MeshCollider>().sharedMesh = mf.sharedMesh;
+            var vines = Spawn(MJ + "CreepyTree_" + v + "_Vines.fbx", pos, t.transform, rot);
+            vines.transform.localScale = Vector3.one;
+            foreach (var mf in vines.GetComponentsInChildren<MeshFilter>()) mf.gameObject.AddComponent<VineSway>();
+            if (stings)
+            {
+                var z = new GameObject("ThornZone"); z.transform.SetParent(t.transform, false);
+                var sc = z.AddComponent<SphereCollider>(); sc.isTrigger = true; sc.radius = 2.2f; sc.center = Vector3.up * 1f;
+                var hz = z.AddComponent<HazardZone>(); hz.damagePerSecond = 6f; hz.warningMessage = "The tree's thorns sting you!";
+                hz.pulseLight = AddLight(z.transform, pos + Vector3.up * 1.5f, new Color(0.8f, 0.1f, 0.05f), 3.5f, 0.6f);
+                hz.pulseSpeed = 1.2f;
+            }
+        }
+        static void PoisonPlant(Transform parent, Vector3 pos)
+        {
+            var p = Spawn(J + "LowPolyHazardPlant.fbx", pos, parent, Quaternion.Euler(0, R(0, 360), 0));
+            p.transform.localScale = Vector3.one * R(0.9f, 1.3f);
+            var sc = p.AddComponent<SphereCollider>(); sc.isTrigger = true; sc.radius = 1.3f; sc.center = Vector3.up * 0.6f;
+            var hz = p.AddComponent<HazardZone>(); hz.damagePerSecond = 10f; hz.warningMessage = "Poison plant! Don't touch it.";
+            hz.pulseLight = AddLight(p.transform, pos + Vector3.up * 0.7f, new Color(0.7f, 0.2f, 1f), 3f, 1f);
+        }
+        static void Pickup(Transform parent, string id, Vector3 pos)
+        {
+            string model = id == "apple" ? "LowPolyApple" : id == "berries" ? "LowPolyBerries" : id == "coconut" ? "LowPolyCoconut" : "LowPolyClothScrap";
+            string label = id == "apple" ? "Apple" : id == "berries" ? "Berries" : id == "coconut" ? "Coconut" : "Cloth Scrap";
+            var g = Spawn(J + model + ".fbx", pos + Vector3.up * 0.05f, parent, Quaternion.Euler(0, R(0, 360), 0));
+            g.name = "Pickup_" + label;
+            var b = g.AddComponent<BoxCollider>(); b.center = Vector3.up * 0.25f; b.size = new Vector3(0.7f, 0.6f, 0.7f);   // easy to aim at
+            var pick = g.AddComponent<PickupItem>();
+            var so = new SerializedObject(pick);
+            so.FindProperty("itemId").stringValue = id;
+            so.FindProperty("displayName").stringValue = label;
+            so.ApplyModifiedPropertiesWithoutUndo();
+            AddLight(g.transform, pos + Vector3.up * 0.6f, new Color(1f, 0.85f, 0.5f), 1.8f, 0.7f);   // soft glow so items are findable in the dark
+        }
+        static void Clearing(Transform parent, string name, float depth, int side, System.Action<Transform> fill)
+        {
+            var g = new GameObject(name).transform; g.SetParent(parent);
+            // go out from the path up to 14 m, but stop where the ground gets too high (mountain)
+            var basePos = PathSide(depth, 0, 0);
+            float dist = 14f;
+            for (; dist > 6f; dist -= 1f) { var p = PathSide(depth, side, dist); if (Mathf.Abs(p.y - basePos.y) < 2.5f) break; }
+            g.position = PathSide(depth, side, dist);
+            fill(g);
+        }
+
+        // ---------- helpers ----------
+        static Vector3 PathSide(float depth, int side, float metres)
+        {
+            var size = _t.terrainData.size; var o = _t.transform.position;
+            float across = JungleTerrainGenerator.PathCenter(depth) + side * metres / size.x;
+            var p = new Vector3(o.x + across * size.x, 0, o.z + depth * size.z);
+            p.y = _t.SampleHeight(p) + o.y;
+            return p;
+        }
+        static Vector3 Around(Vector3 c, float min, float max)
+        {
+            float a = R(0, Mathf.PI * 2), d = R(min, max);
+            var p = c + new Vector3(Mathf.Cos(a) * d, 0, Mathf.Sin(a) * d);
+            p.y = _t.SampleHeight(p) + _t.transform.position.y;
+            return p;
+        }
+        static GameObject Child(GameObject parent, string name) { var g = new GameObject(name); g.transform.SetParent(parent.transform); return g; }
+        static GameObject Spawn(string path, Vector3 pos, Transform parent, Quaternion? rot = null)
+        {
+            var asset = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+            if (asset == null) { Debug.LogWarning("Missing model: " + path); var e = new GameObject("missing " + path); e.transform.SetParent(parent); e.transform.position = pos; return e; }
+            var go = (GameObject)PrefabUtility.InstantiatePrefab(asset, parent);
+            go.transform.SetPositionAndRotation(pos, rot ?? Quaternion.identity);
+            return go;
+        }
+        static Light AddLight(Transform parent, Vector3 pos, Color c, float range, float intensity)
+        {
+            var g = new GameObject("Light"); g.transform.SetParent(parent); g.transform.position = pos;
+            var l = g.AddComponent<Light>(); l.type = LightType.Point; l.color = c; l.range = range; l.intensity = intensity; l.shadows = LightShadows.None;
+            return l;
+        }
+        static void MakeReadable(string path)
+        {
+            var imp = AssetImporter.GetAtPath(path) as ModelImporter;
+            if (imp != null && !imp.isReadable) { imp.isReadable = true; imp.SaveAndReimport(); }
+        }
+    }
+}

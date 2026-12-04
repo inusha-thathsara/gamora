@@ -18,7 +18,8 @@ namespace Gamora.Editor
         const string M = "Assets/Madusha/Models/Cave/";
         // same path as JungleCaveBuilder (offsets from the mountain mouth, x = sideways, y = forward)
         static readonly Vector2[] ControlOffsets =
-        { new Vector2(0,-3), new Vector2(0,4), new Vector2(5,10), new Vector2(14,14), new Vector2(24,15), new Vector2(32,18), new Vector2(36,22) };
+        { new Vector2(0,-3), new Vector2(0,4), new Vector2(5,10), new Vector2(14,14), new Vector2(24,15), new Vector2(32,18), new Vector2(38,21),
+          new Vector2(45,19), new Vector2(49,12), new Vector2(50,4), new Vector2(48,-3) };
 
         static List<Vector3> _path; static List<float> _len;
 
@@ -89,40 +90,28 @@ namespace Gamora.Editor
                 AddLight(g.transform, p + Vector3.up * 0.8f, isCrystal ? new Color(0.2f, 1f, 0.9f) : new Color(0.5f, 1f, 0.2f), 4.5f, 1.2f);
             }
 
-            // ---------- traps after the chamber ----------
+            // ---------- traps between the rest chamber and the fuse chamber ----------
             var traps = new GameObject("Traps"); traps.transform.SetParent(root.transform);
             float left = total - sChamber;
-            float sSpike = sChamber + left * 0.30f, sRock = sChamber + left * 0.50f, sGas = sChamber + left * 0.68f, sFuse = total - 3.5f;
-
-            // spike pit: plate in the middle, spikes hidden under it
-            PathAt(sSpike, out var sc, out var sf);
-            var sp = Floor(sc); var srot = Quaternion.LookRotation(sf, Vector3.up);
-            Spawn(M + "SpikeTrap_Frame.fbx", sp, srot, traps.transform);
-            var spikes = Spawn(M + "SpikeTrap_Spikes.fbx", sp, srot, traps.transform);
-            var plate = Spawn(M + "PressurePlate.fbx", sp + sf * -0.2f, srot, traps.transform);
-            AddBox(plate, new Vector3(0, 0.4f, 0), new Vector3(1.6f, 0.8f, 1.6f), true);
-            var st = plate.AddComponent<SpikeTrap>(); st.spikes = spikes.transform;
-            Spawn(M + "BonesPile.fbx", Floor(sc + Vector3.Cross(Vector3.up, sf) * 1.6f + sf * 1.2f), Quaternion.Euler(0, 60, 0), traps.transform);
-
-            // falling rock: loose rocks on the ceiling, boulder under them, trigger on the floor
-            PathAt(sRock, out var rc, out var rf);
-            var rp = Floor(rc);
-            float ceil = Physics.Raycast(rp + Vector3.up * 0.5f, Vector3.up, out var ch, 15f) ? ch.point.y : rp.y + 4.5f;
-            Spawn(M + "LooseCeilingRocks.fbx", new Vector3(rp.x, ceil + 0.1f, rp.z), Quaternion.Euler(0, Random.Range(0, 360), 0), traps.transform);
-            var boulder = Spawn(M + "FallingBoulder.fbx", new Vector3(rp.x, ceil - 1.8f, rp.z), Quaternion.identity, traps.transform);
-            var trig = new GameObject("FallingRockTrigger"); trig.transform.SetParent(traps.transform);
-            trig.transform.position = rp + Vector3.up * 1f - rf * 1.0f; trig.transform.rotation = Quaternion.LookRotation(rf);
-            AddBox(trig, Vector3.zero, new Vector3(4f, 2f, 1.5f), true);
-            trig.AddComponent<FallingRockTrap>().boulder = boulder.transform;
-
-            // gas vent
-            PathAt(sGas, out var gc, out var gf);
-            var gp = Floor(gc);
-            var vent = Spawn(M + "GasVent.fbx", gp, Quaternion.identity, traps.transform);
-            var gz = vent.AddComponent<SphereCollider>(); gz.isTrigger = true; gz.radius = 2.2f; gz.center = Vector3.up * 1f;
-            var hz = vent.AddComponent<HazardZone>();
-            hz.pulseLight = AddLight(vent.transform, gp + Vector3.up * 0.6f, new Color(0.45f, 1f, 0.15f), 6f, 2f);
-            AddGas(vent.transform, gp);
+            // order of traps after the camp (fractions of the remaining tunnel)
+            Spike(traps.transform, sChamber + left * 0.16f);
+            Rock(traps.transform, sChamber + left * 0.27f);
+            Gas(traps.transform, sChamber + left * 0.38f);
+            Spike(traps.transform, sChamber + left * 0.50f);
+            Gas(traps.transform, sChamber + left * 0.60f);
+            Rock(traps.transform, sChamber + left * 0.70f);
+            Spike(traps.transform, sChamber + left * 0.78f);
+            float sFuse = total - 4.5f;
+            // glowing crystals around the fuse chamber
+            PathAt(sFuse, out var xc, out var xf);
+            foreach (var dir in new[] { Vector3.Cross(Vector3.up, xf), -Vector3.Cross(Vector3.up, xf), xf })
+            {
+                var o = Floor(xc) + Vector3.up * 0.6f;
+                if (!Physics.Raycast(o, dir, out var h, 14f)) continue;
+                var p2 = Floor(h.point - dir * 0.9f);
+                var cg = Spawn(M + "CrystalCluster_B.fbx", p2, Quaternion.Euler(0, Random.Range(0, 360), 0), traps.transform);
+                AddLight(cg.transform, p2 + Vector3.up * 1f, new Color(0.2f, 1f, 0.9f), 6f, 1.6f);
+            }
 
             // fuse on its pedestal at the end
             PathAt(sFuse, out var fc, out var ffw);
@@ -141,7 +130,43 @@ namespace Gamora.Editor
 
             Selection.activeGameObject = root;
             UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(root.scene);
-            Debug.Log($"Cave gameplay placed. Tunnel length {total:F0} m, chamber at {sChamber:F0} m, spikes {sSpike:F0}, rock {sRock:F0}, gas {sGas:F0}, fuse {sFuse:F0}.");
+            Debug.Log($"Cave gameplay placed. Tunnel length {total:F0} m, rest chamber at {sChamber:F0} m, fuse at {sFuse:F0} m.");
+        }
+
+        static void Spike(Transform parent, float s)
+        {
+            PathAt(s, out var sc, out var sf);
+            var sp = Floor(sc); var srot = Quaternion.LookRotation(sf, Vector3.up);
+            var g = new GameObject("SpikeTrap"); g.transform.SetParent(parent);
+            Spawn(M + "SpikeTrap_Frame.fbx", sp, srot, g.transform);
+            var spikes = Spawn(M + "SpikeTrap_Spikes.fbx", sp, srot, g.transform);
+            var plate = Spawn(M + "PressurePlate.fbx", sp + sf * -0.2f, srot, g.transform);
+            AddBox(plate, new Vector3(0, 0.4f, 0), new Vector3(1.6f, 0.8f, 1.6f), true);
+            var st = plate.AddComponent<SpikeTrap>(); st.spikes = spikes.transform;
+            Spawn(M + "BonesPile.fbx", Floor(sc + Vector3.Cross(Vector3.up, sf) * 1.6f + sf * 1.2f), Quaternion.Euler(0, Random.Range(0, 360), 0), g.transform);
+        }
+        static void Rock(Transform parent, float s)
+        {
+            PathAt(s, out var rc, out var rf);
+            var rp = Floor(rc);
+            var g = new GameObject("FallingRockTrap"); g.transform.SetParent(parent);
+            float ceil = Physics.Raycast(rp + Vector3.up * 0.5f, Vector3.up, out var ch, 15f) ? ch.point.y : rp.y + 4.5f;
+            Spawn(M + "LooseCeilingRocks.fbx", new Vector3(rp.x, ceil + 0.1f, rp.z), Quaternion.Euler(0, Random.Range(0, 360), 0), g.transform);
+            var boulder = Spawn(M + "FallingBoulder.fbx", new Vector3(rp.x, ceil - 1.8f, rp.z), Quaternion.identity, g.transform);
+            var trig = new GameObject("Trigger"); trig.transform.SetParent(g.transform);
+            trig.transform.position = rp + Vector3.up * 1f - rf * 1.0f; trig.transform.rotation = Quaternion.LookRotation(rf);
+            AddBox(trig, Vector3.zero, new Vector3(4f, 2f, 1.5f), true);
+            trig.AddComponent<FallingRockTrap>().boulder = boulder.transform;
+        }
+        static void Gas(Transform parent, float s)
+        {
+            PathAt(s, out var gc, out var gf);
+            var gp = Floor(gc);
+            var vent = Spawn(M + "GasVent.fbx", gp, Quaternion.identity, parent);
+            var gz = vent.AddComponent<SphereCollider>(); gz.isTrigger = true; gz.radius = 2.2f; gz.center = Vector3.up * 1f;
+            var hz = vent.AddComponent<HazardZone>();
+            hz.pulseLight = AddLight(vent.transform, gp + Vector3.up * 0.6f, new Color(0.45f, 1f, 0.15f), 6f, 2f);
+            AddGas(vent.transform, gp);
         }
 
         // ---------- helpers ----------
