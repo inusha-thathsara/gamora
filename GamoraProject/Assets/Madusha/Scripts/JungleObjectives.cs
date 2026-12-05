@@ -1,0 +1,123 @@
+using System.Collections;
+using TMPro;
+using UnityEngine;
+using Gamora.World;
+
+namespace Gamora.Madusha
+{
+    /// <summary>
+    /// Step-by-step objectives for the Jungle + Cave, shown in the HUD's ObjectivePanel,
+    /// plus crackling military-radio messages at key moments (shown in the HUD's MessageBanner).
+    /// Steps: find the cave -> explore -> sealed door: light 3 crystals -> take the fuse -> head to the army camp.
+    /// </summary>
+    public class JungleObjectives : MonoBehaviour
+    {
+        public static JungleObjectives I { get; private set; }
+        [Tooltip("Optional: found automatically by name (ObjectiveText).")]
+        public TMP_Text objectiveText;
+        [Tooltip("Optional: found automatically by name (MessageBanner / MessageText).")]
+        public GameObject messageBanner;
+        public TMP_Text messageText;
+        public float radioSeconds = 5f;
+
+        int _step;
+        public int Step => _step;
+        Coroutine _radio;
+
+        void Awake() { I = this; }
+
+        void Start()
+        {
+            if (objectiveText == null) objectiveText = FindText("ObjectiveText");
+            if (messageBanner == null) { var g = FindByName("MessageBanner"); if (g) messageBanner = g; }
+            if (messageText == null) messageText = FindText("MessageText");
+            if (messageBanner) messageBanner.SetActive(false);
+            PickupItem.OnAnyItemPickedUp += OnPickup;
+
+            SetObjective("Find the cave hidden deep in the jungle.");
+            StartCoroutine(Delayed(3f, () => Radio("...kzzt... survivor... if you hear this... the tower needs a FUSE... old army supply cave... north, past the dark trees... kzzt...")));
+        }
+
+        void OnDestroy() { PickupItem.OnAnyItemPickedUp -= OnPickup; }
+
+        // ---------- events ----------
+        public void OnReached(string id)
+        {
+            if (id == "cave" && _step < 1)
+            {
+                _step = 1;
+                DeathRespawn.I?.SetCheckpointHere();
+                SetObjective("Explore the cave. Rest by the campfire [E] if you're hurt. Cook food at the pot.");
+                Radio("...kzzt... careful in there... the old crew rigged it with traps... kzzt...");
+            }
+            else if (id == "door" && _step < 2)
+            {
+                _step = 2;
+                SetObjective("A stone lock seals the way. Find and touch 3 glowing crystals to wake it (0/3).");
+                Radio("...kzzt... the stone lock... the crystals power it... the code... Kumara wrote it down... kzzt...");
+            }
+        }
+
+        public void OnCrystalLit(int lit, int total)
+        {
+            if (_step < 2) _step = 2;
+            if (lit < total) SetObjective($"A stone lock seals the way. Find and touch 3 glowing crystals ({lit}/{total}).");
+        }
+
+        public void OnLockPowered()
+        {
+            SetObjective("The lock is awake. Turn the 4 symbols [E] into the right order. A note in the jungle may tell you.");
+        }
+
+        public void OnDoorOpened()
+        {
+            _step = 3;
+            DeathRespawn.I?.SetCheckpointHere();
+            SetObjective("Take the FUSE from the chamber.");
+        }
+
+        void OnPickup(string itemId, int count)
+        {
+            if (itemId != "fuse") return;
+            _step = 4;
+            SetObjective("Get out of the cave and head to the Army Camp across the bridge.");
+            Radio("...kzzt... you found it! ...now the army camp... fuel and a power cable... hurry, a storm is coming... kzzt...");
+        }
+
+        // ---------- UI ----------
+        void SetObjective(string text)
+        {
+            if (objectiveText) objectiveText.text = text;
+            else MadushaScreenFX.I.Message("Objective: " + text, 3f);
+        }
+
+        void Radio(string text)
+        {
+            JungleAmbience.I?.PlayRadioStatic();
+            if (_radio != null) StopCoroutine(_radio);
+            _radio = StartCoroutine(RadioRoutine(text));
+        }
+
+        IEnumerator RadioRoutine(string text)
+        {
+            if (messageBanner && messageText)
+            {
+                messageText.text = "MILITARY RADIO: \"" + text + "\"";
+                messageBanner.SetActive(true);
+                yield return new WaitForSeconds(radioSeconds);
+                messageBanner.SetActive(false);
+            }
+            else MadushaScreenFX.I.Message("RADIO: " + text, radioSeconds);
+        }
+
+        static IEnumerator Delayed(float s, System.Action a) { yield return new WaitForSeconds(s); a(); }
+
+        static GameObject FindByName(string n)
+        {
+            foreach (var t in Resources.FindObjectsOfTypeAll<Transform>())
+                if (t.name == n && t.gameObject.scene.IsValid()) return t.gameObject;
+            return null;
+        }
+        static TMP_Text FindText(string n) { var g = FindByName(n); return g ? g.GetComponent<TMP_Text>() : null; }
+    }
+}

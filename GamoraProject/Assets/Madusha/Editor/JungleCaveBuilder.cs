@@ -17,7 +17,7 @@ namespace Gamora.Editor
         private const float TunnelHeight = 4.5f;
         private const float ChamberWidthScale = 2.3f;
         private const float ChamberHeightScale = 1.6f;
-        private const float ChamberAlongFraction = 0.55f;
+        private static readonly float[] ChamberAlongFractions = { 0.36f, 0.93f };   // rest camp chamber, fuse chamber
         private const float ChamberSpread = 6f;
         private const int ArchSegments = 10;
         private const float WallJitter = 0.18f;
@@ -41,7 +41,12 @@ namespace Gamora.Editor
             new Vector2(14f, 14f),
             new Vector2(24f, 15f),
             new Vector2(32f, 18f),
-            new Vector2(36f, 22f)
+            new Vector2(38f, 21f),
+            // extension: turns back and runs down into the side mountain to a second chamber
+            new Vector2(45f, 19f),
+            new Vector2(49f, 12f),
+            new Vector2(50f, 4f),
+            new Vector2(48f, -3f)
         };
 
         private struct TunnelSample
@@ -142,7 +147,8 @@ namespace Gamora.Editor
             {
                 totalLength += Vector3.Distance(evenPoints[index - 1], evenPoints[index]);
             }
-            var chamberAlong = totalLength * ChamberAlongFraction;
+            var chamberAlongs = new float[ChamberAlongFractions.Length];
+            for (var c = 0; c < chamberAlongs.Length; c++) chamberAlongs[c] = totalLength * ChamberAlongFractions[c];
 
             var samples = new List<TunnelSample>();
             var along = 0f;
@@ -157,7 +163,9 @@ namespace Gamora.Editor
                 var tangent = next - previous;
                 tangent.y = 0f;
                 tangent.Normalize();
-                var chamberBlend = Mathf.Exp(-Mathf.Pow((along - chamberAlong) / ChamberSpread, 2f));
+                var chamberBlend = 0f;
+                foreach (var chamberAlong in chamberAlongs)
+                    chamberBlend = Mathf.Max(chamberBlend, Mathf.Exp(-Mathf.Pow((along - chamberAlong) / ChamberSpread, 2f)));
                 samples.Add(new TunnelSample
                 {
                     Center = evenPoints[index],
@@ -441,9 +449,10 @@ namespace Gamora.Editor
         private static void AddMarkers(Transform cave, List<TunnelSample> samples)
         {
             var widest = samples[0];
+            var firstHalf = samples[samples.Count - 1].Along * 0.6f;   // the rest camp lives in the FIRST chamber
             foreach (var sample in samples)
             {
-                if (sample.HalfWidth > widest.HalfWidth)
+                if (sample.Along < firstHalf && sample.HalfWidth > widest.HalfWidth)
                 {
                     widest = sample;
                 }
