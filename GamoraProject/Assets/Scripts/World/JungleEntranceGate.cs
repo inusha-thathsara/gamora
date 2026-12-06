@@ -1,6 +1,8 @@
 using System;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using Gamora.Core;
+using Gamora.Player;
 
 namespace Gamora.World
 {
@@ -10,13 +12,13 @@ namespace Gamora.World
     public class JungleEntranceGate : MonoBehaviour
     {
         [SerializeField] string requiredItemId = "torch";
-        [SerializeField] string jungleSceneName = "";
+        [SerializeField] string jungleSceneName = "Jungle";
 
         public event Action<string> OnGateMessage;
 
         void OnTriggerEnter(Collider other)
         {
-            var inv = other.GetComponent<Inventory.Inventory>();
+            var inv = other.GetComponentInParent<Inventory.Inventory>();
             if (inv == null) return;
 
             if (!inv.Has(requiredItemId))
@@ -24,6 +26,8 @@ namespace Gamora.World
                 OnGateMessage?.Invoke("It's too dark ahead — search the beach crates for a Torch.");
                 return;
             }
+
+            QuestState.SavePlayerState(inv, other.GetComponentInParent<PlayerStats>());
 
             if (!string.IsNullOrEmpty(jungleSceneName) && Application.CanStreamedLevelBeLoaded(jungleSceneName))
                 SceneManager.LoadScene(jungleSceneName);

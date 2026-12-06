@@ -37,9 +37,18 @@ namespace Gamora.Player
 
         void Awake()
         {
-            Health = maxHealth;
-            Stamina = maxStamina;
-            Hunger = maxHunger;
+            if (Core.QuestState.HasSavedStats)
+            {
+                Health = Mathf.Clamp(Core.QuestState.SavedHealth, 1f, maxHealth);
+                Stamina = Mathf.Clamp(Core.QuestState.SavedStamina, 0f, maxStamina);
+                Hunger = Mathf.Clamp(Core.QuestState.SavedHunger, 0f, maxHunger);
+            }
+            else
+            {
+                Health = maxHealth;
+                Stamina = maxStamina;
+                Hunger = maxHunger;
+            }
         }
 
         void Update()

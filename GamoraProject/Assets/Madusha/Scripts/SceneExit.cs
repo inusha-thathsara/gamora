@@ -30,7 +30,7 @@ namespace Gamora.Madusha
                 MadushaScreenFX.I.Message(missingMessage, 3f);
                 return;
             }
-            QuestState.SyncFromInventory(inv);
+            QuestState.SavePlayerState(inv, other.GetComponentInParent<PlayerStats>());
             StartCoroutine(Leave(other.GetComponentInParent<FirstPersonController>()));
         }
 

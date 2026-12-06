@@ -13679,7 +13679,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Gamora.World.JungleEntranceGate
   requiredItemId: torch
-  jungleSceneName: 
+  jungleSceneName: Jungle
 --- !u!65 &851521254
 BoxCollider:
   m_ObjectHideFlags: 0

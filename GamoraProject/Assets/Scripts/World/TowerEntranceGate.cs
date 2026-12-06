@@ -31,6 +31,8 @@ namespace Gamora.World
                 return;
             }
 
+            QuestState.SavePlayerState(inv, other.GetComponentInParent<Player.PlayerStats>());
+
             if (!string.IsNullOrEmpty(towerSceneName) && Application.CanStreamedLevelBeLoaded(towerSceneName))
                 SceneManager.LoadScene(towerSceneName);
             else
