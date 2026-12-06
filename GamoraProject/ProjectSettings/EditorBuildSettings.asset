@@ -14,5 +14,8 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/ArmyCamp.unity
     guid: 1181b23d37f74c3469c5dab6d41f86a5
+  - enabled: 1
+    path: Assets/Scenes/TowerSite.unity
+    guid: 5b052c98e543d2b4ebfe008ea29d35a6
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}

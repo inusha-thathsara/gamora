@@ -10,7 +10,7 @@ namespace Gamora.World
     /// </summary>
     public class TowerEntranceGate : MonoBehaviour
     {
-        [SerializeField] string towerSceneName = "";
+        [SerializeField] string towerSceneName = "TowerSite";
 
         public event Action<string> OnGateMessage;
 

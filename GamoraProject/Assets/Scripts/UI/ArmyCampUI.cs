@@ -54,6 +54,7 @@ namespace Gamora.UI
                 finale.OnFinaleStateChanged += HandleFinaleChanged;
                 finale.OnTimerUpdated += HandleTimer;
                 finale.OnEscaped += HandleEscaped;
+                finale.OnExtractionFailed += HandleFailed;
             }
             LootContainer.OnAnyItemLooted += HandleLoot;
             PickupItem.OnAnyItemPickedUp += HandleLoot;
@@ -69,6 +70,7 @@ namespace Gamora.UI
                 finale.OnFinaleStateChanged -= HandleFinaleChanged;
                 finale.OnTimerUpdated -= HandleTimer;
                 finale.OnEscaped -= HandleEscaped;
+                finale.OnExtractionFailed -= HandleFailed;
             }
             LootContainer.OnAnyItemLooted -= HandleLoot;
             PickupItem.OnAnyItemPickedUp -= HandleLoot;
@@ -94,6 +96,25 @@ namespace Gamora.UI
             if (stormBanner != null) stormBanner.SetActive(false);
             if (victoryPanel != null) victoryPanel.SetActive(true);
             RefreshObjective();
+        }
+
+        void HandleFailed()
+        {
+            if (stormBanner != null) stormBanner.SetActive(false);
+            if (victoryPanel != null)
+            {
+                var txt = victoryPanel.GetComponentInChildren<TMP_Text>(true);
+                if (txt != null)
+                    txt.text = "EXTRACTION MISSED\n<size=22><color=#F4ECE0>The storm overwhelmed the helipad. Retrying storm run...</color></size>";
+                victoryPanel.SetActive(true);
+            }
+            StartCoroutine(RetryStormRoutine());
+        }
+
+        IEnumerator RetryStormRoutine()
+        {
+            yield return new WaitForSeconds(3.0f);
+            UnityEngine.SceneManagement.SceneManager.LoadScene("ArmyCamp");
         }
 
         void HandleLoot(string itemId, int count)
@@ -140,7 +161,7 @@ namespace Gamora.UI
             if (!hasFuel || !hasCable)
                 objectiveText.text = $"OBJECTIVE\nCross the bridge & search the Supply Shed\n<size=14><color=#B6C2C4>Fuel: {(hasFuel ? "OK" : "0/1")}   Power Cable: {(hasCable ? "OK" : "0/1")}   [F] Torch  [R] Radio</color></size>";
             else
-                objectiveText.text = "OBJECTIVE\nHead north to the Tower Site\n<size=14><color=#B6C2C4>Press [T] to preview Timed Storm Helicopter Extraction</color></size>";
+                objectiveText.text = "OBJECTIVE\nHead north to the Tower Site\n<size=14><color=#B6C2C4>Follow the north trail to repair the Radio Tower</color></size>";
         }
 
         public void ShowMessage(string text)
