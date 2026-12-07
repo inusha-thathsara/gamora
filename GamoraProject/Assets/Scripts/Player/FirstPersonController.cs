@@ -21,17 +21,37 @@ namespace Gamora.Player
         [SerializeField] float mouseSensitivity = 0.15f;
         [SerializeField] float maxLookAngle = 85f;
 
+        [Header("Footsteps")]
+        [SerializeField] AudioClip footstepClip;
+        [SerializeField] float walkStepInterval = 0.52f;
+        [SerializeField] float sprintStepInterval = 0.34f;
+        [SerializeField] [Range(0f, 1f)] float footstepVolume = 0.45f;
+
         CharacterController _cc;
         PlayerStats _stats;
+        AudioSource _footstepSource;
+        AudioClip _proceduralFootstepClip;
+        bool _useLoopingFootsteps;
         float _verticalVelocity;
         float _pitch;
+        float _stepTimer;
+        Vector3 _lastSafeGroundedPos;
+        bool _hasSafeGroundedPos;
 
         void Awake()
         {
             _cc = GetComponent<CharacterController>();
+            _cc.stepOffset = Mathf.Max(_cc.stepOffset, 0.7f);
+            _cc.slopeLimit = Mathf.Max(_cc.slopeLimit, 75f);
             _stats = GetComponent<PlayerStats>();
             if (cameraPivot == null && Camera.main != null)
                 cameraPivot = Camera.main.transform;
+
+            if (cameraPivot != null && cameraPivot.IsChildOf(transform) && cameraPivot.GetComponent<FirstPersonHands>() == null)
+                cameraPivot.gameObject.AddComponent<FirstPersonHands>();
+
+            InitFootstepAudio();
+            SetupWalkableBridgeAndBounds();
 
             Cursor.lockState = CursorLockMode.Locked;
             Cursor.visible = false;
@@ -63,7 +83,7 @@ namespace Gamora.Player
             float z = (kb.wKey.isPressed ? 1f : 0f) - (kb.sKey.isPressed ? 1f : 0f);
             Vector3 input = (transform.right * x + transform.forward * z).normalized;
 
-            bool wantsSprint = kb.leftShiftKey.isPressed && input.sqrMagnitude > 0.01f;
+            bool wantsSprint = (kb.leftShiftKey.isPressed || kb.mKey.isPressed) && input.sqrMagnitude > 0.01f;
             bool isSprinting = wantsSprint && (_stats == null || (_stats.CanSprint && _stats.TryDrainStamina(sprintStaminaCostPerSec * Time.deltaTime)));
 
             float speed = isSprinting ? sprintSpeed : walkSpeed;
@@ -78,6 +98,138 @@ namespace Gamora.Player
 
             Vector3 velocity = input * speed + Vector3.up * _verticalVelocity;
             _cc.Move(velocity * Time.deltaTime);
+
+            if (_cc.isGrounded)
+            {
+                _lastSafeGroundedPos = transform.position;
+                _hasSafeGroundedPos = true;
+            }
+            else if (_hasSafeGroundedPos && transform.position.y < -12f)
+            {
+                _cc.enabled = false;
+                transform.position = _lastSafeGroundedPos + Vector3.up * 1.2f;
+                _verticalVelocity = 0f;
+                _cc.enabled = true;
+            }
+
+            UpdateFootsteps(input.sqrMagnitude > 0.01f, isSprinting);
+        }
+
+        void UpdateFootsteps(bool isMoving, bool isSprinting)
+        {
+            if (_footstepSource == null) return;
+
+            bool shouldPlay = _cc.isGrounded && isMoving;
+            if (_useLoopingFootsteps)
+            {
+                _footstepSource.pitch = isSprinting ? 1.35f : 1.0f;
+                _footstepSource.volume = footstepVolume * (isSprinting ? 1.15f : 0.9f);
+                if (shouldPlay && !_footstepSource.isPlaying)
+                    _footstepSource.Play();
+                else if (!shouldPlay && _footstepSource.isPlaying)
+                    _footstepSource.Pause();
+                return;
+            }
+
+            if (!shouldPlay)
+            {
+                _stepTimer = 0.08f;
+                return;
+            }
+
+            _stepTimer -= Time.deltaTime;
+            if (_stepTimer > 0f) return;
+
+            _stepTimer = isSprinting ? sprintStepInterval : walkStepInterval;
+            AudioClip clip = footstepClip != null ? footstepClip : _proceduralFootstepClip;
+            if (clip != null)
+            {
+                _footstepSource.pitch = Random.Range(0.88f, 1.12f);
+                _footstepSource.PlayOneShot(clip, footstepVolume * (isSprinting ? 1.15f : 0.85f));
+            }
+        }
+
+        void InitFootstepAudio()
+        {
+            _footstepSource = gameObject.AddComponent<AudioSource>();
+            _footstepSource.spatialBlend = 0f;
+            _footstepSource.playOnAwake = false;
+
+            if (footstepClip == null)
+                footstepClip = Resources.Load<AudioClip>("Audio/Footsteps")
+                    ?? Resources.Load<AudioClip>("Audio/foot_Steps_sound");
+
+            if (footstepClip != null)
+            {
+                _useLoopingFootsteps = footstepClip.length >= 0.8f;
+                if (_useLoopingFootsteps)
+                {
+                    _footstepSource.clip = footstepClip;
+                    _footstepSource.loop = true;
+                }
+                return;
+            }
+
+            const int sampleRate = 22050;
+            const float duration = 0.09f;
+            int samples = (int)(sampleRate * duration);
+            float[] data = new float[samples];
+            var rng = new System.Random(409);
+            float brown = 0f;
+
+            for (int i = 0; i < samples; i++)
+            {
+                float u = (float)i / samples;
+                float white = (float)(rng.NextDouble() * 2.0 - 1.0);
+                brown = Mathf.Clamp(brown * 0.82f + white * 0.35f, -1f, 1f);
+                float thump = Mathf.Sin(u * Mathf.Lerp(95f, 42f, u) * Mathf.PI * 2f * duration);
+                float env = Mathf.Pow(1f - u, 2.4f);
+                data[i] = (brown * 0.65f + thump * 0.45f) * env;
+            }
+
+            _proceduralFootstepClip = AudioClip.Create("Synth_Footstep", samples, 1, sampleRate, false);
+            _proceduralFootstepClip.SetData(data, 0);
+        }
+
+        void OnDestroy()
+        {
+            if (_proceduralFootstepClip != null)
+                Destroy(_proceduralFootstepClip);
+        }
+
+        void SetupWalkableBridgeAndBounds()
+        {
+            bool hasBridge = false;
+            foreach (var t in FindObjectsByType<Transform>(FindObjectsInactive.Exclude))
+            {
+                if (t == null || !t.name.Contains("Bridge")) continue;
+                var renderers = t.GetComponentsInChildren<Renderer>(true);
+                if (renderers.Length == 0) continue;
+
+                hasBridge = true;
+                if (t.Find("WalkableBridgeDeck") != null) continue;
+
+                Bounds b = renderers[0].bounds;
+                for (int i = 1; i < renderers.Length; i++)
+                    b.Encapsulate(renderers[i].bounds);
+
+                var deck = new GameObject("WalkableBridgeDeck");
+                deck.transform.SetParent(t, true);
+                deck.transform.position = new Vector3(b.center.x, b.min.y + 0.18f, b.center.z);
+                deck.transform.rotation = Quaternion.identity;
+                var box = deck.AddComponent<BoxCollider>();
+                box.size = new Vector3(Mathf.Min(b.size.x, 2.2f), 0.25f, b.size.z);
+            }
+
+            if (hasBridge)
+            {
+                var boundOcean = GameObject.Find("Bound_Ocean");
+                if (boundOcean != null)
+                {
+                    foreach (var col in boundOcean.GetComponentsInChildren<Collider>(true))
+                        col.enabled = false;
+                }
+            }
         }
     }
 }
