@@ -31,11 +31,13 @@ namespace Gamora.Cutscenes
 
         public bool FinaleActive { get; private set; }
         public bool HelicopterLanded { get; private set; }
+        public bool ExtractionFailed { get; private set; }
         public float TimeRemaining { get; private set; }
 
         public event Action<bool> OnFinaleStateChanged;
         public event Action<float> OnTimerUpdated;
         public event Action OnEscaped;
+        public event Action OnExtractionFailed;
 
         HelicopterBoardTrigger _boardTrigger;
         float _nextLightningTime;
@@ -55,7 +57,18 @@ namespace Gamora.Cutscenes
         void Start()
         {
             if (QuestState.TowerActivated)
+            {
+                var fpc = FindAnyObjectByType<FirstPersonController>();
+                if (fpc != null)
+                {
+                    var cc = fpc.GetComponent<CharacterController>();
+                    if (cc != null) cc.enabled = false;
+                    fpc.transform.position = new Vector3(0f, 1.15f, 41.5f);
+                    fpc.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
+                    if (cc != null) cc.enabled = true;
+                }
                 TriggerStormFinale();
+            }
         }
 
         void Update()
@@ -70,12 +83,22 @@ namespace Gamora.Cutscenes
             if (tailRotorPivot != null)
                 tailRotorPivot.Rotate(1450f * Time.deltaTime, 0f, 0f, Space.Self);
 
-            if (QuestState.Escaped) return;
+            if (QuestState.Escaped || ExtractionFailed) return;
 
             if (!HelicopterLanded)
             {
                 TimeRemaining = Mathf.Max(0f, TimeRemaining - Time.deltaTime);
                 OnTimerUpdated?.Invoke(TimeRemaining);
+                if (TimeRemaining <= 0f)
+                {
+                    ExtractionFailed = true;
+                    var fpc = FindAnyObjectByType<FirstPersonController>();
+                    if (fpc != null) fpc.enabled = false;
+                    Cursor.lockState = CursorLockMode.None;
+                    Cursor.visible = true;
+                    OnExtractionFailed?.Invoke();
+                    return;
+                }
             }
 
             if (Time.time >= _nextLightningTime)
