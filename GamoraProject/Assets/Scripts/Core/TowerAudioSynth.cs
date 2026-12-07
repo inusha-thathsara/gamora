@@ -26,23 +26,23 @@ namespace Gamora.Core
 
             _windSource = gameObject.AddComponent<AudioSource>();
             _windSource.loop = true;
-            _windSource.volume = 0.24f;
-            _windSource.clip = CreateWindClip();
+            _windSource.volume = 0.28f;
+            _windSource.clip = AudioLibrary.Load("Ambient/amb_mountain_wind") ?? CreateWindClip();
             _windSource.Play();
 
             _genSource = gameObject.AddComponent<AudioSource>();
             _genSource.loop = true;
             _genSource.volume = 0f;
-            _genSource.clip = CreateGeneratorClip();
+            _genSource.clip = AudioLibrary.Load("Tower/sfx_generator_start_loop") ?? CreateGeneratorClip();
 
             _sfxSource = gameObject.AddComponent<AudioSource>();
             _sfxSource.volume = 0.75f;
 
-            _sparkClip = CreateSparkClip();
-            _stepClip = CreateChimeClip(480f, 720f, 0.24f);
-            _lockClip = CreateChimeClip(660f, 990f, 0.30f);
-            _activateClip = CreateActivateClip();
-            _errorClip = CreateChimeClip(240f, 170f, 0.22f);
+            _sparkClip = AudioLibrary.Load("Tower/sfx_electric_spark") ?? CreateSparkClip();
+            _stepClip = AudioLibrary.Load("Tower/sfx_cable_plug_clunk") ?? CreateChimeClip(480f, 720f, 0.24f);
+            _lockClip = AudioLibrary.Load("Tower/sfx_radio_tuner_lock") ?? CreateChimeClip(660f, 990f, 0.30f);
+            _activateClip = AudioLibrary.Load("Tower/sfx_tower_beacon_siren") ?? CreateActivateClip();
+            _errorClip = AudioLibrary.Load("Tower/sfx_error_buzzer") ?? CreateChimeClip(240f, 170f, 0.22f);
         }
 
         public void SetGeneratorRunning(bool running)

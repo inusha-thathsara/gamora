@@ -28,9 +28,28 @@ namespace Gamora.UI
 
             if (controlsPanel != null) controlsPanel.SetActive(false);
             if (playButton != null) playButton.onClick.AddListener(OnPlayClicked);
-            if (controlsButton != null) controlsButton.onClick.AddListener(() => { if (controlsPanel != null) controlsPanel.SetActive(true); });
-            if (closeControlsButton != null) closeControlsButton.onClick.AddListener(() => { if (controlsPanel != null) controlsPanel.SetActive(false); });
+            if (controlsButton != null) controlsButton.onClick.AddListener(() =>
+            {
+                AudioLibrary.Play2D("UI/ui_button_click", 0.55f);
+                if (controlsPanel != null) controlsPanel.SetActive(true);
+            });
+            if (closeControlsButton != null) closeControlsButton.onClick.AddListener(() =>
+            {
+                AudioLibrary.Play2D("UI/ui_button_click", 0.55f);
+                if (controlsPanel != null) controlsPanel.SetActive(false);
+            });
             if (quitButton != null) quitButton.onClick.AddListener(OnQuitClicked);
+
+            var ocean = AudioLibrary.Load("Ambient/amb_ocean_waves");
+            if (ocean != null)
+            {
+                var amb = gameObject.AddComponent<AudioSource>();
+                amb.clip = ocean;
+                amb.loop = true;
+                amb.spatialBlend = 0f;
+                amb.volume = 0.28f;
+                amb.Play();
+            }
         }
 
         void Update()
@@ -41,6 +60,7 @@ namespace Gamora.UI
 
         public void OnPlayClicked()
         {
+            AudioLibrary.Play2D("UI/ui_button_click", 0.55f);
             QuestState.ResetAll();
             if (Application.CanStreamedLevelBeLoaded(firstLevelScene))
                 SceneManager.LoadScene(firstLevelScene);

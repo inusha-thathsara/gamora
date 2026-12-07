@@ -24,7 +24,7 @@ namespace Gamora.Madusha
             get
             {
                 var r = _lastInv != null ? BestRecipe(_lastInv) : null;
-                return r != null ? $"Cook {r.name}" : "Cook (need ingredients)";
+                return r != null ? $"Cook {r.name}" : "Cook (need raw food: berries, coconut, apple)";
             }
         }
 
@@ -53,10 +53,11 @@ namespace Gamora.Madusha
             var r = BestRecipe(inv);
             if (r == null)
             {
-                MadushaScreenFX.I.Message("You need ingredients. Look for berries, coconuts, apples or cloth scraps.");
+                MadushaScreenFX.I.Message("You need raw food to cook (berries, coconuts, or apples). Craft bandages in your Backpack [Tab].");
                 return;
             }
             if (!inv.TryCraft(r.id)) return;
+            Core.AudioLibrary.Play2D("Interactions/sfx_cooking_sizzle", 0.75f);
             if (keepInInventory.Contains(r.id))
             {
                 MadushaScreenFX.I.Message($"Made: {r.name}");

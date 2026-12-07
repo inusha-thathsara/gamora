@@ -54,6 +54,8 @@ namespace Gamora.UI
         GameObject _backpackPanel;
         TMP_Text _backpackQuestText;
         TMP_Text _backpackItemsText;
+        Button _craftBandageButton;
+        TMP_Text _craftBandageLabel;
         GameObject _deathPanel;
         bool _isPaused;
         bool _backpackOpen;
@@ -153,6 +155,8 @@ namespace Gamora.UI
 
         void SetBackpackVisible(bool open)
         {
+            if (_backpackOpen != open)
+                AudioLibrary.Play2D("UI/ui_backpack_zip", 0.6f, 0.96f, 1.04f);
             _backpackOpen = open;
             if (open) RefreshBackpack();
             if (_backpackPanel != null) _backpackPanel.SetActive(open);
@@ -204,6 +208,26 @@ namespace Gamora.UI
             _backpackItemsText.text = itemsSb.Length > 0
                 ? itemsSb.ToString().TrimEnd()
                 : "No consumables or foraging ingredients carried yet.";
+
+            if (_craftBandageButton != null && _craftBandageLabel != null)
+            {
+                int cloth = _inventory != null ? _inventory.GetCount("cloth_scrap") : 0;
+                bool canCraft = cloth >= 2;
+                _craftBandageButton.interactable = canCraft;
+                _craftBandageLabel.text = canCraft
+                    ? $"CRAFT BANDAGE (2 Cloth Scrap)"
+                    : $"CRAFT BANDAGE ({cloth}/2 Cloth Scrap)";
+            }
+        }
+
+        void CraftBandageFromBackpack()
+        {
+            if (_inventory == null) return;
+            if (_inventory.TryCraft("bandage"))
+            {
+                AudioLibrary.Play2D("Interactions/sfx_bandage_wrap", 0.75f);
+                RefreshBackpack();
+            }
         }
 
         void HandleDeath()
@@ -274,13 +298,14 @@ namespace Gamora.UI
             _controlsPanel.SetActive(false);
 
             // Backpack / Inventory Overview Modal ([Tab] / [I])
-            _backpackPanel = CreatePanel(canvasGo.transform, "BackpackPanel", new Vector2(640f, 480f), GamoraPalette.HudPanel);
-            CreateText(_backpackPanel.transform, "BACKPACK & KEY ITEMS", new Vector2(0f, 198f), new Vector2(560f, 44f), 28, GamoraPalette.AccentAmber, true);
-            CreateText(_backpackPanel.transform, "QUEST GEAR & TOOLS", new Vector2(-145f, 146f), new Vector2(270f, 28f), 16, GamoraPalette.AccentAmber, true);
-            CreateText(_backpackPanel.transform, "SUPPLIES & INGREDIENTS", new Vector2(145f, 146f), new Vector2(270f, 28f), 16, GamoraPalette.AccentAmber, true);
-            _backpackQuestText = CreateLeftText(_backpackPanel.transform, "BackpackQuestList", new Vector2(-145f, -8f), new Vector2(270f, 260f), 17, GamoraPalette.HudText);
-            _backpackItemsText = CreateLeftText(_backpackPanel.transform, "BackpackSupplyList", new Vector2(145f, -8f), new Vector2(270f, 260f), 17, GamoraPalette.HudText);
-            CreateButton(_backpackPanel.transform, "CLOSE [TAB / I]", new Vector2(0f, -190f), new Vector2(240f, 44f), GamoraPalette.HudBarBg, () => ToggleBackpack(false));
+            _backpackPanel = CreatePanel(canvasGo.transform, "BackpackPanel", new Vector2(660f, 520f), GamoraPalette.HudPanel);
+            CreateText(_backpackPanel.transform, "BACKPACK & CRAFTING", new Vector2(0f, 218f), new Vector2(580f, 44f), 28, GamoraPalette.AccentAmber, true);
+            CreateText(_backpackPanel.transform, "QUEST GEAR & TOOLS", new Vector2(-150f, 166f), new Vector2(280f, 28f), 16, GamoraPalette.AccentAmber, true);
+            CreateText(_backpackPanel.transform, "SUPPLIES & INGREDIENTS", new Vector2(150f, 166f), new Vector2(280f, 28f), 16, GamoraPalette.AccentAmber, true);
+            _backpackQuestText = CreateLeftText(_backpackPanel.transform, "BackpackQuestList", new Vector2(-150f, 24f), new Vector2(280f, 240f), 17, GamoraPalette.HudText);
+            _backpackItemsText = CreateLeftText(_backpackPanel.transform, "BackpackSupplyList", new Vector2(150f, 24f), new Vector2(280f, 240f), 17, GamoraPalette.HudText);
+            (_craftBandageButton, _craftBandageLabel) = CreateButtonWithLabel(_backpackPanel.transform, "CRAFT BANDAGE (0/2 Cloth Scrap)", new Vector2(0f, -148f), new Vector2(360f, 44f), GamoraPalette.HungerGreen, CraftBandageFromBackpack);
+            CreateButton(_backpackPanel.transform, "CLOSE [TAB / I]", new Vector2(0f, -206f), new Vector2(240f, 44f), GamoraPalette.HudBarBg, () => ToggleBackpack(false));
             _backpackPanel.SetActive(false);
 
             // Death / Game Over Panel
@@ -331,6 +356,11 @@ namespace Gamora.UI
 
         static void CreateButton(Transform parent, string label, Vector2 pos, Vector2 size, Color bgCol, UnityEngine.Events.UnityAction onClick)
         {
+            CreateButtonWithLabel(parent, label, pos, size, bgCol, onClick);
+        }
+
+        static (Button, TMP_Text) CreateButtonWithLabel(Transform parent, string label, Vector2 pos, Vector2 size, Color bgCol, UnityEngine.Events.UnityAction onClick)
+        {
             var go = new GameObject("Btn_" + label);
             go.transform.SetParent(parent, false);
             var rt = go.AddComponent<RectTransform>();
@@ -338,8 +368,18 @@ namespace Gamora.UI
             rt.anchoredPosition = pos; rt.sizeDelta = size;
             go.AddComponent<Image>().color = bgCol;
             var btn = go.AddComponent<Button>();
+            btn.onClick.AddListener(() => AudioLibrary.Play2D("UI/ui_button_click", 0.55f, 0.97f, 1.03f));
             btn.onClick.AddListener(onClick);
-            CreateText(go.transform, label, Vector2.zero, size, 18, GamoraPalette.HudText, true);
+            var labelGo = new GameObject("Label");
+            labelGo.transform.SetParent(go.transform, false);
+            var lrt = labelGo.AddComponent<RectTransform>();
+            lrt.anchorMin = lrt.anchorMax = new Vector2(0.5f, 0.5f);
+            lrt.anchoredPosition = Vector2.zero; lrt.sizeDelta = size;
+            var tmp = labelGo.AddComponent<TextMeshProUGUI>();
+            tmp.text = label; tmp.fontSize = 18; tmp.color = GamoraPalette.HudText;
+            tmp.alignment = TextAlignmentOptions.Center;
+            tmp.fontStyle = FontStyles.Bold;
+            return (btn, tmp);
         }
     }
 }

@@ -23,6 +23,8 @@ namespace Gamora.Madusha
 
         void Start()
         {
+            if (rumbleSound == null) rumbleSound = Core.AudioLibrary.Load("Jungle/sfx_stone_door_rumble");
+            if (crashSound == null) crashSound = Core.AudioLibrary.Load("Jungle/sfx_boulder_crash");
             if (boulder == null) return;
             var rb = boulder.GetComponent<Rigidbody>();
             if (rb == null) rb = boulder.gameObject.AddComponent<Rigidbody>();

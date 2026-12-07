@@ -43,6 +43,8 @@ namespace Gamora.Player
 
         public void SetTorch(bool on)
         {
+            if (TorchOn != on)
+                AudioLibrary.Play2D("Interactions/sfx_torch_click", 0.65f, 0.96f, 1.05f);
             TorchOn = on;
             if (torchLight != null) torchLight.enabled = on;
             if (torchViewModel != null) torchViewModel.SetActive(on);
@@ -50,6 +52,8 @@ namespace Gamora.Player
 
         public void SetRadio(bool on)
         {
+            if (RadioActive != on && BeachAudioSynth.Instance == null)
+                AudioLibrary.Play2D("Interactions/sfx_radio_squelch_on", 0.65f, 0.96f, 1.04f);
             RadioActive = on;
             if (radioViewModel != null) radioViewModel.SetActive(on);
             BeachAudioSynth.Instance?.SetRadioPlaying(on);

@@ -1,5 +1,7 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.SceneManagement;
+using Gamora.Core;
 
 namespace Gamora.Player
 {
@@ -31,6 +33,7 @@ namespace Gamora.Player
         PlayerStats _stats;
         AudioSource _footstepSource;
         AudioClip _proceduralFootstepClip;
+        AudioClip[] _sandSteps, _dirtSteps, _woodSteps, _stoneSteps, _concreteSteps;
         bool _useLoopingFootsteps;
         float _verticalVelocity;
         float _pitch;
@@ -141,6 +144,13 @@ namespace Gamora.Player
             if (_stepTimer > 0f) return;
 
             _stepTimer = isSprinting ? sprintStepInterval : walkStepInterval;
+            AudioClip[] surface = GetSurfaceFootsteps();
+            if (surface != null && surface.Length > 0)
+            {
+                AudioLibrary.PlayRandom(_footstepSource, surface, footstepVolume * (isSprinting ? 1.1f : 0.85f), 0.92f, 1.08f);
+                return;
+            }
+
             AudioClip clip = footstepClip != null ? footstepClip : _proceduralFootstepClip;
             if (clip != null)
             {
@@ -149,11 +159,40 @@ namespace Gamora.Player
             }
         }
 
+        AudioClip[] GetSurfaceFootsteps()
+        {
+            if (Physics.Raycast(transform.position + Vector3.up * 0.2f, Vector3.down, out var hit, 2.2f))
+            {
+                string hitName = hit.collider.name;
+                if (hitName.IndexOf("Bridge", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    hitName.IndexOf("Wood", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    hitName.IndexOf("Plank", System.StringComparison.OrdinalIgnoreCase) >= 0)
+                    return _woodSteps;
+                if (hitName.IndexOf("Cave", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    hitName.IndexOf("Rock", System.StringComparison.OrdinalIgnoreCase) >= 0)
+                    return _stoneSteps;
+            }
+            string scene = SceneManager.GetActiveScene().name;
+            if (scene == "Beach") return _sandSteps;
+            if (scene == "Jungle") return _dirtSteps;
+            if (scene == "ArmyCamp" || scene == "TowerSite") return _concreteSteps;
+            return _dirtSteps;
+        }
+
         void InitFootstepAudio()
         {
             _footstepSource = gameObject.AddComponent<AudioSource>();
             _footstepSource.spatialBlend = 0f;
             _footstepSource.playOnAwake = false;
+
+            _sandSteps = AudioLibrary.LoadVariants("Footsteps/step_sand_01", "Footsteps/step_sand_02");
+            _dirtSteps = AudioLibrary.LoadVariants("Footsteps/step_dirt_leaves_01", "Footsteps/step_dirt_leaves_02");
+            _woodSteps = AudioLibrary.LoadVariants("Footsteps/step_wood_bridge_01", "Footsteps/step_wood_bridge_02");
+            _stoneSteps = AudioLibrary.LoadVariants("Footsteps/step_stone_cave_01", "Footsteps/step_stone_cave_02");
+            _concreteSteps = AudioLibrary.LoadVariants("Footsteps/step_concrete_01", "Footsteps/step_concrete_02");
+
+            if (_sandSteps.Length > 0 || _dirtSteps.Length > 0 || _woodSteps.Length > 0)
+                return;
 
             if (footstepClip == null)
                 footstepClip = Resources.Load<AudioClip>("Audio/Footsteps")

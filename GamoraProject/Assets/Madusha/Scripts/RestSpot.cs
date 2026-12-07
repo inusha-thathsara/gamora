@@ -18,6 +18,23 @@ namespace Gamora.Madusha
         float _nextUse;
         public string PromptText => Time.time < _nextUse ? "Too restless to sleep again yet" : "Rest";
 
+        void Start()
+        {
+            var fireClip = Core.AudioLibrary.Load("Ambient/amb_campfire_crackle");
+            if (fireClip != null)
+            {
+                var src = gameObject.AddComponent<AudioSource>();
+                src.clip = fireClip;
+                src.loop = true;
+                src.spatialBlend = 1f;
+                src.rolloffMode = AudioRolloffMode.Linear;
+                src.minDistance = 2f;
+                src.maxDistance = 22f;
+                src.volume = 0.55f;
+                src.Play();
+            }
+        }
+
         public void Interact(GameObject interactor)
         {
             if (Time.time < _nextUse) return;

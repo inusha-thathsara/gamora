@@ -17,7 +17,7 @@ namespace Gamora.Core
         AudioSource _sfxSrc;
 
         AudioClip _pickupClip;
-        AudioClip _thunderClip;
+        AudioClip[] _thunderClips;
 
         const int SampleRate = 22050;
 
@@ -25,22 +25,23 @@ namespace Gamora.Core
         {
             Instance = this;
 
-            _pickupClip  = CreatePickupChime();
-            _thunderClip = CreateThunder();
+            _pickupClip = AudioLibrary.Load("Interactions/sfx_pickup_item") ?? CreatePickupChime();
+            _thunderClips = AudioLibrary.LoadVariants("Storm/sfx_thunder_crack_01", "Storm/sfx_thunder_crack_02");
+            if (_thunderClips.Length == 0) _thunderClips = new[] { CreateThunder() };
 
             _windSrc = gameObject.AddComponent<AudioSource>();
-            _windSrc.clip = CreateWindLoop(5f);
+            _windSrc.clip = AudioLibrary.Load("Ambient/amb_canyon_wind") ?? CreateWindLoop(5f);
             _windSrc.loop = true;
             _windSrc.volume = AmbientGain;
             _windSrc.Play();
 
             _rainSrc = gameObject.AddComponent<AudioSource>();
-            _rainSrc.clip = CreateRainLoop(4f);
+            _rainSrc.clip = AudioLibrary.Load("Ambient/amb_storm_rain_heavy") ?? CreateRainLoop(4f);
             _rainSrc.loop = true;
             _rainSrc.volume = 0f;
 
             _heliSrc = gameObject.AddComponent<AudioSource>();
-            _heliSrc.clip = CreateRotorLoop(2f);
+            _heliSrc.clip = AudioLibrary.Load("Storm/sfx_helicopter_rotor_loop") ?? CreateRotorLoop(2f);
             _heliSrc.loop = true;
             _heliSrc.volume = 0f;
 
@@ -73,8 +74,7 @@ namespace Gamora.Core
         public void PlayThunder()
         {
             if (_sfxSrc == null) return;
-            _sfxSrc.pitch = Random.Range(0.85f, 1.1f);
-            _sfxSrc.PlayOneShot(_thunderClip, SfxGain * 0.9f);
+            AudioLibrary.PlayRandom(_sfxSrc, _thunderClips, SfxGain * 0.9f, 0.9f, 1.08f);
         }
 
         static AudioClip CreateWindLoop(float sec)

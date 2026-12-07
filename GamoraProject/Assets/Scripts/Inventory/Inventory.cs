@@ -84,6 +84,13 @@ namespace Gamora.Inventory
             stats.Heal(data.healthRestore);
             stats.RestoreStamina(data.staminaRestore);
             stats.RestoreHunger(data.hungerRestore);
+            string sfx = itemId switch
+            {
+                "bandage" or "med_pack" => "Interactions/sfx_bandage_wrap",
+                "energy_drink" => "Interactions/sfx_drink_gulp",
+                _ => "Interactions/sfx_eat_crunch"
+            };
+            Core.AudioLibrary.Play2D(sfx, 0.75f);
             Remove(itemId, 1);
             return true;
         }
