@@ -25,7 +25,10 @@ namespace Gamora.Madusha
             if (_leaving) return;
             var inv = other.GetComponentInParent<Inventory.Inventory>();
             if (inv == null) return;
-            if (!string.IsNullOrEmpty(requiredItem) && !inv.Has(requiredItem))
+            bool hasRequired = string.IsNullOrEmpty(requiredItem)
+                || inv.Has(requiredItem)
+                || (requiredItem == "fuse" && QuestState.HasFuse);
+            if (!hasRequired)
             {
                 MadushaScreenFX.I.Message(missingMessage, 3f);
                 return;
