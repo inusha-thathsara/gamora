@@ -49,3 +49,5 @@ GamoraProject/Assets/Captures.meta
 BlenderModels/*.py
 GamoraProject/Assets/Scripts/Editor/
 GamoraProject/Assets/Scripts/Editor.meta
+# Local secrets written by `elevenlabs onboard`
+/.env

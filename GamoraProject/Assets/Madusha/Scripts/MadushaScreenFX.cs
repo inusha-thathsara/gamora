@@ -139,7 +139,7 @@ namespace Gamora.Madusha
         {
             _journal = false;
             Fill(title, body, symbols);
-            _noteFooter.text = (string.IsNullOrEmpty(extraFooter) ? "" : extraFooter + "\n") + "[E] / [Esc]  close";
+            _noteFooter.text = (string.IsNullOrEmpty(extraFooter) ? "" : extraFooter + "\n") + "[E]  close";
             Open();
         }
 
@@ -157,7 +157,7 @@ namespace Gamora.Madusha
         {
             var e = MadushaJournal.Notes[_journalIndex];
             Fill(e.title, e.body, e.symbols);
-            _noteFooter.text = $"JOURNAL   page {_journalIndex + 1} / {MadushaJournal.Count}\n[A] / [<-]  previous      [D] / [->]  next      [J] / [Esc]  close";
+            _noteFooter.text = $"JOURNAL   page {_journalIndex + 1} / {MadushaJournal.Count}\n[A] / [<-]  previous      [D] / [->]  next      [J]  close";
         }
 
         void Fill(string title, string body, string[] symbols)
@@ -202,7 +202,7 @@ namespace Gamora.Madusha
             if (kb == null) return;
             if (NoteOpen)
             {
-                bool close = kb.escapeKey.wasPressedThisFrame || kb.eKey.wasPressedThisFrame || (_journal && kb.jKey.wasPressedThisFrame);
+                bool close = kb.eKey.wasPressedThisFrame || (_journal && kb.jKey.wasPressedThisFrame);
                 if (close) { Close(); return; }
                 if (_journal)
                 {

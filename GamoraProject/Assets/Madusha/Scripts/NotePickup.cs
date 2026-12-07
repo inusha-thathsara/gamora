@@ -4,7 +4,7 @@ using Gamora.World;
 namespace Gamora.Madusha
 {
     /// <summary>
-    /// [E] Read a note. The game pauses while the note is open; press E or Esc to close.
+    /// [E] Read a note. The game pauses while the note is open; press E to close.
     /// Every note read is kept in the journal: press [J] any time to read it again.
     /// If `symbols` is set (e.g. the lock code), the note also SHOWS those symbols as pictures.
     /// </summary>

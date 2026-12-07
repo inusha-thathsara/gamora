@@ -18,19 +18,39 @@ namespace Gamora.Inventory
         readonly Dictionary<string, ItemData> _catalog = new();
 
         public IReadOnlyDictionary<string, int> Items => _counts;
+        public IReadOnlyDictionary<string, ItemData> Catalog => _catalog;
         public event Action OnInventoryChanged;
+
+        public ItemData GetItemData(string itemId) =>
+            !string.IsNullOrEmpty(itemId) && _catalog.TryGetValue(itemId, out var d) ? d : null;
 
         void Awake()
         {
+            foreach (var item in Resources.LoadAll<ItemData>("Items"))
+            {
+                if (item != null && !string.IsNullOrEmpty(item.id))
+                    _catalog[item.id] = item;
+            }
             foreach (var item in knownItems)
             {
                 if (item != null && !string.IsNullOrEmpty(item.id))
                     _catalog[item.id] = item;
             }
-            foreach (var id in startingItems)
+            if (Core.QuestState.HasSavedInventory)
             {
-                if (!string.IsNullOrEmpty(id))
-                    _counts[id] = GetCount(id) + 1;
+                foreach (var kv in Core.QuestState.SavedInventoryCounts)
+                {
+                    if (!string.IsNullOrEmpty(kv.Key) && kv.Value > 0)
+                        _counts[kv.Key] = kv.Value;
+                }
+            }
+            else
+            {
+                foreach (var id in startingItems)
+                {
+                    if (!string.IsNullOrEmpty(id))
+                        _counts[id] = GetCount(id) + 1;
+                }
             }
         }
 
@@ -64,6 +84,13 @@ namespace Gamora.Inventory
             stats.Heal(data.healthRestore);
             stats.RestoreStamina(data.staminaRestore);
             stats.RestoreHunger(data.hungerRestore);
+            string sfx = itemId switch
+            {
+                "bandage" or "med_pack" => "Interactions/sfx_bandage_wrap",
+                "energy_drink" => "Interactions/sfx_drink_gulp",
+                _ => "Interactions/sfx_eat_crunch"
+            };
+            Core.AudioLibrary.Play2D(sfx, 0.75f);
             Remove(itemId, 1);
             return true;
         }

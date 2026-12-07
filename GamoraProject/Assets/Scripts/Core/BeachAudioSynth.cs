@@ -29,11 +29,11 @@ namespace Gamora.Core
         {
             Instance = this;
 
-            _oceanClip  = CreateOceanLoop(6f);
-            _pickupClip = CreatePickupChime();
-            _crateClip  = CreateCrateOpen();
-            _monkeyClip = CreateMonkeyScreech();
-            _radioClip  = CreateRadioStatic(3f);
+            _oceanClip  = AudioLibrary.Load("Ambient/amb_ocean_waves") ?? CreateOceanLoop(6f);
+            _pickupClip = AudioLibrary.Load("Interactions/sfx_pickup_item") ?? CreatePickupChime();
+            _crateClip  = AudioLibrary.Load("Interactions/sfx_crate_open_wood") ?? CreateCrateOpen();
+            _monkeyClip = AudioLibrary.Load("Jungle/sfx_monkey_chatter") ?? CreateMonkeyScreech();
+            _radioClip  = AudioLibrary.Load("Interactions/sfx_radio_static_loop") ?? CreateRadioStatic(3f);
 
             _ambientSrc = gameObject.AddComponent<AudioSource>();
             _ambientSrc.clip = _oceanClip;
@@ -76,9 +76,16 @@ namespace Gamora.Core
         public void SetRadioPlaying(bool active)
         {
             if (_radioSrc == null) return;
-            _radioSrc.volume = SfxGain * 0.45f;
-            if (active && !_radioSrc.isPlaying) _radioSrc.Play();
-            else if (!active && _radioSrc.isPlaying) _radioSrc.Stop();
+            _radioSrc.volume = SfxGain * 0.40f;
+            if (active && !_radioSrc.isPlaying)
+            {
+                AudioLibrary.Play2D("Interactions/sfx_radio_squelch_on", SfxGain * 0.7f);
+                _radioSrc.Play();
+            }
+            else if (!active && _radioSrc.isPlaying)
+            {
+                _radioSrc.Stop();
+            }
         }
 
         static AudioClip CreateOceanLoop(float seconds)

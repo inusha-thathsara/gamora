@@ -1,5 +1,6 @@
 using System.Collections;
 using UnityEngine;
+using Gamora.Core;
 
 namespace Gamora.Madusha
 {
@@ -12,22 +13,36 @@ namespace Gamora.Madusha
     public class JungleAmbience : MonoBehaviour
     {
         public static JungleAmbience I { get; private set; }
-        [Range(0f, 1f)] public float volume = 0.6f;
+        [Range(0f, 1f)] public float volume = 0.52f;
         public Transform player;
         public string caveColliderName = "CaveTunnel";
 
         const int SR = 22050;
         AudioSource _wind, _insects, _cave, _sfx2D;
         AudioClip _windClip, _insectClip, _caveClip, _owl, _growl, _snap, _whisper, _screech, _drip, _creak, _static, _chime, _rumble;
+        AudioClip _stoneClick, _paper, _footstep;
         bool _inCave; float _caveBlend;
 
         void Awake()
         {
             I = this;
             var rng = new System.Random(7);
-            _windClip = Wind(8f, rng); _insectClip = Insects(6f, rng); _caveClip = CaveDrone(8f, rng);
-            _owl = Owl(); _growl = Growl(rng); _snap = Snap(rng); _whisper = Whisper(rng); _screech = Screech();
-            _drip = Drip(); _creak = Creak(rng); _static = RadioTune(new System.Random(21)); _chime = Chime(); _rumble = Rumble(rng);
+            _windClip = AudioLibrary.Load("Ambient/amb_jungle_wind_birds") ?? Wind(8f, rng);
+            _insectClip = AudioLibrary.Load("Ambient/amb_jungle_insects_night") ?? Insects(6f, rng);
+            _caveClip = AudioLibrary.Load("Ambient/amb_cave_drone_drips") ?? CaveDrone(8f, rng);
+            _owl = AudioLibrary.Load("Jungle/sfx_owl_hoot") ?? Owl();
+            _growl = AudioLibrary.Load("Jungle/sfx_creature_growl") ?? Growl(rng);
+            _snap = AudioLibrary.Load("Jungle/sfx_twig_snap") ?? Snap(rng);
+            _whisper = AudioLibrary.Load("Jungle/sfx_whisper_eerie") ?? Whisper(rng);
+            _screech = AudioLibrary.Load("Jungle/sfx_monkey_chatter") ?? Screech();
+            _drip = AudioLibrary.Load("Jungle/sfx_water_drip") ?? Drip();
+            _creak = AudioLibrary.Load("Jungle/sfx_cave_creak") ?? Creak(rng);
+            _static = RadioTune(new System.Random(21));                       // radio being tuned (frequency sweep + crackle)
+            _chime = AudioLibrary.Load("Jungle/sfx_crystal_chime") ?? Chime();
+            _rumble = AudioLibrary.Load("Jungle/sfx_stone_door_rumble") ?? Rumble(rng);
+            _stoneClick = AudioLibrary.Load("Jungle/sfx_stone_dial_click") ?? _snap;
+            _paper = AudioLibrary.Load("Interactions/sfx_paper_rustle") ?? _snap;
+            _footstep = AudioLibrary.Load("Footsteps/step_dirt_leaves_01") ?? _snap;
             _wind = Loop(_windClip); _insects = Loop(_insectClip); _cave = Loop(_caveClip); _cave.volume = 0;
             _sfx2D = gameObject.AddComponent<AudioSource>(); _sfx2D.spatialBlend = 0;
             _ear = gameObject.AddComponent<AudioSource>(); _ear.spatialBlend = 0; _ear.playOnAwake = false;
@@ -108,14 +123,15 @@ namespace Gamora.Madusha
         public void PlayChime() { if (_sfx2D) _sfx2D.PlayOneShot(_chime, volume); }
         public void PlayRumble() { if (_sfx2D) _sfx2D.PlayOneShot(_rumble, volume); }
         public void PlayGrowlAt(Vector3 pos) { Play3D(_growl, pos, 1f); }
-        public void PlayStoneClick() { if (_sfx2D) { _sfx2D.pitch = Random.Range(0.8f, 1.1f); _sfx2D.PlayOneShot(_snap, volume * 0.7f); _sfx2D.pitch = 1f; } }
-        public void PlayFootstepAt(Vector3 pos) { Play3D(_snap, pos, 0.8f); }
+        public void PlayStoneClick() { if (_sfx2D) { _sfx2D.pitch = Random.Range(0.9f, 1.08f); _sfx2D.PlayOneShot(_stoneClick, volume * 0.8f); _sfx2D.pitch = 1f; } }
+        public void PlayFootstepAt(Vector3 pos) { Play3D(_footstep, pos, 0.85f); }
         public void PlayWhisperAt(Vector3 pos) { Play3D(_whisper, pos, 1f); }
-        public void PlayPaper() { if (_sfx2D) _sfx2D.PlayOneShot(_snap, volume * 0.3f); }
+        public void PlayPaper() { if (_sfx2D) _sfx2D.PlayOneShot(_paper, volume * 0.7f); }
         public void PlayCrystalCrackAt(Vector3 pos) { if (_crack == null) _crack = CrystalCrack(new System.Random(8)); Play3D(_crack, pos, 1f); }
         AudioClip _crack;
         public void PlayPickup() { if (_sfx2D) { _sfx2D.pitch = 1.6f; _sfx2D.PlayOneShot(_chime, volume * 0.25f); _sfx2D.pitch = 1f; } }
-        public void PlayScreechAt(Vector3 pos) { Play3D(_screech, pos, 1f); }
+        public void PlayScreechAt(Vector3 pos) { if (_batScreech == null) _batScreech = Screech(); Play3D(_batScreech, pos, 1f); }
+        AudioClip _batScreech;
         public void PlayFlutterAt(Vector3 pos) { if (_flutter == null) _flutter = Flutter(); Play3D(_flutter, pos, 1f); }
         public void PlayThunder(float delay)
         {

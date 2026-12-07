@@ -30,6 +30,8 @@ namespace Gamora.Madusha
 
         void Start()
         {
+            if (clickSound == null) clickSound = Core.AudioLibrary.Load("Jungle/sfx_stone_dial_click");
+            if (spikeSound == null) spikeSound = Core.AudioLibrary.Load("Jungle/sfx_spike_trap_clang");
             _plate = transform; _plateUp = _plate.localPosition;
             if (spikes != null)
             {

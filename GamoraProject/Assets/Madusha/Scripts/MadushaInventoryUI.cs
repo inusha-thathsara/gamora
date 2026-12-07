@@ -44,6 +44,9 @@ namespace Gamora.Madusha
         readonly Dictionary<string, InvItem> _data = new();
         readonly List<string> _ids = new();
         bool _open; int _sel; float _nextStatus;
+        // the team's Backpack ([Tab] / [I], GameFlowOverlay). When it exists, this panel opens next to it
+        // (eat / drop + bag limit) instead of using its own key, so there is only ONE [Tab].
+        Component _overlay; System.Reflection.FieldInfo _overlayOpen; float _lookedForOverlay = -1f;
         GameObject _panel; Text _title, _list, _info, _keys, _status;
 
         void Awake() { I = this; }
@@ -133,7 +136,7 @@ namespace Gamora.Madusha
                                         (TorchBattery.I != null ? $"      Torch {TorchBattery.I.Percent}%" : "");
             if (!_open || _panel == null) return;
 
-            _title.text = $"BAG   {used} / {capacity}";
+            _title.text = $"EAT / DROP     bag {used} / {capacity}";
             var sb = new StringBuilder();
             if (_ids.Count == 0) sb.Append("<i>Empty. Pick up food and items with [E].</i>\n");
             for (int i = 0; i < _ids.Count; i++)
@@ -153,7 +156,7 @@ namespace Gamora.Madusha
                 _info.text = "[U] Eat / use:  " + string.Join(",  ", parts);
             }
             else _info.text = _ids.Count > 0 ? "Can't be eaten. Used for crafting at the cooking pot." : "";
-            _keys.text = "[W] [S]  select        [U]  eat / use\n[X]  drop one        [Tab] / [Esc]  close";
+            _keys.text = "[W] [S]  select        [U]  eat / use\n[X]  drop one        [Tab]  close";
         }
 
         void Update()
@@ -161,17 +164,43 @@ namespace Gamora.Madusha
             if (!_open && Time.unscaledTime > _nextStatus) { _nextStatus = Time.unscaledTime + 0.5f; Refresh(); }
             var kb = Keyboard.current;
             if (kb == null) return;
-            if (!_open)
+            FindOverlay();
+            if (_overlay != null)
             {
-                if (kb.tabKey.wasPressedThisFrame && !MadushaScreenFX.I.NoteOpen && Time.timeScale > 0f) SetOpen(true);
-                return;
+                // follow the team's backpack: open when it opens, close when it closes (it handles pause + cursor)
+                bool theirs = _overlayOpen != null && (bool)_overlayOpen.GetValue(_overlay);
+                if (theirs != _open) { _open = theirs; _panel.SetActive(_open); Refresh(); }
             }
-            if (kb.tabKey.wasPressedThisFrame || kb.escapeKey.wasPressedThisFrame) { SetOpen(false); return; }
+            else
+            {
+                if (!_open)
+                {
+                    if (kb.tabKey.wasPressedThisFrame && !MadushaScreenFX.I.NoteOpen && Time.timeScale > 0f) SetOpen(true);
+                    return;
+                }
+                if (kb.tabKey.wasPressedThisFrame || kb.escapeKey.wasPressedThisFrame) { SetOpen(false); return; }
+            }
+            if (!_open) return;
             if (_ids.Count == 0) return;
             if (kb.wKey.wasPressedThisFrame || kb.upArrowKey.wasPressedThisFrame) { _sel = (_sel - 1 + _ids.Count) % _ids.Count; Refresh(); }
             if (kb.sKey.wasPressedThisFrame || kb.downArrowKey.wasPressedThisFrame) { _sel = (_sel + 1) % _ids.Count; Refresh(); }
             if (kb.uKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame) Use(_ids[_sel]);
             if (kb.xKey.wasPressedThisFrame) Drop(_ids[_sel]);
+        }
+
+        void FindOverlay()
+        {
+            if (_overlay != null || Time.unscaledTime < _lookedForOverlay) return;
+            _lookedForOverlay = Time.unscaledTime + 1f;
+            var t = System.Type.GetType("Gamora.UI.GameFlowOverlay, Assembly-CSharp");
+            if (t == null) return;
+            var o = FindAnyObjectByType(t) as Component;
+            if (o == null) return;
+            _overlayOpen = t.GetField("_backpackOpen", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            if (_overlayOpen == null || _overlayOpen.FieldType != typeof(bool)) { _overlayOpen = null; return; }
+            _overlay = o;
+            // sit to the right of the team's centred backpack window
+            var r = (RectTransform)_panel.transform; r.anchorMin = new Vector2(0.695f, 0.22f); r.anchorMax = new Vector2(0.975f, 0.8f);
         }
 
         void SetOpen(bool open)

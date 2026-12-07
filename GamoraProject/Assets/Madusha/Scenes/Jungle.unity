@@ -36121,6 +36121,10 @@ MonoBehaviour:
   cameraPivot: {fileID: 1789186799}
   mouseSensitivity: 0.15
   maxLookAngle: 85
+  footstepClip: {fileID: 0}
+  walkStepInterval: 0.52
+  sprintStepInterval: 0.34
+  footstepVolume: 0.45
 --- !u!143 &485570722
 CharacterController:
   m_ObjectHideFlags: 0
@@ -57248,6 +57252,8 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 698297959}
+  - component: {fileID: 698297961}
+  - component: {fileID: 698297960}
   m_Layer: 0
   m_Name: CaveExit
   m_TagString: Untagged
@@ -171419,3 +171425,40 @@ SceneRoots:
   - {fileID: 954598106}
   - {fileID: 149930148}
   - {fileID: 288772759}
+--- !u!114 &698297960
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 698297958}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: df8aa00ebe42ca44e8c7bbb1656ebeb7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Gamora.Madusha.SceneExit
+  sceneName: ArmyCamp
+  requiredItem: fuse
+  missingMessage: Something in the cave could fix the radio tower... I should look there first.
+  leavingMessage: Heading across the ravine to the Army Camp...
+--- !u!65 &698297961
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 698297958}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 1
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 3.4, y: 3, z: 3.4}
+  m_Center: {x: 0, y: 1.2, z: 0}

@@ -10,7 +10,7 @@ namespace Gamora.World
     /// </summary>
     public class TowerEntranceGate : MonoBehaviour
     {
-        [SerializeField] string towerSceneName = "";
+        [SerializeField] string towerSceneName = "TowerSite";
 
         public event Action<string> OnGateMessage;
 
@@ -30,6 +30,8 @@ namespace Gamora.World
                 OnGateMessage?.Invoke($"Search the Army Camp Supply Shed for the {missing} before heading to the Tower Site.");
                 return;
             }
+
+            QuestState.SavePlayerState(inv, other.GetComponentInParent<Player.PlayerStats>());
 
             if (!string.IsNullOrEmpty(towerSceneName) && Application.CanStreamedLevelBeLoaded(towerSceneName))
                 SceneManager.LoadScene(towerSceneName);

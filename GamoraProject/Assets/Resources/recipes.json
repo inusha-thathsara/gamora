@@ -4,7 +4,7 @@
     {
       "id": "bandage",
       "name": "Bandage",
-      "station": "cave",
+      "station": "hand",
       "ingredients": [{ "item": "cloth_scrap", "count": 2 }],
       "output": { "item": "bandage", "count": 1 },
       "effects": { "health": 25 }

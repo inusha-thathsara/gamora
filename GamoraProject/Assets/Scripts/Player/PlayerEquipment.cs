@@ -17,6 +17,9 @@ namespace Gamora.Player
 
         public bool TorchOn { get; private set; }
         public bool RadioActive { get; private set; }
+        public GameObject TorchViewModel => torchViewModel;
+        public GameObject RadioViewModel => radioViewModel;
+        public Light TorchLight => torchLight;
         public event Action<string> OnRadioMessage;
 
         Vector3 _torchBasePos;
@@ -24,12 +27,24 @@ namespace Gamora.Player
 
         void Awake()
         {
-            if (torchViewModel != null) _torchBasePos = torchViewModel.transform.localPosition;
-            if (radioViewModel != null) _radioBasePos = radioViewModel.transform.localPosition;
+            if (torchViewModel != null)
+            {
+                torchViewModel.transform.localPosition = new Vector3(0.155f, -0.22f, 0.31f);
+                torchViewModel.transform.localRotation = Quaternion.Euler(14f, -14f, 12f);
+                _torchBasePos = torchViewModel.transform.localPosition;
+            }
+            if (radioViewModel != null)
+            {
+                radioViewModel.transform.localPosition = new Vector3(-0.155f, -0.22f, 0.31f);
+                radioViewModel.transform.localRotation = Quaternion.Euler(10f, 14f, -8f);
+                _radioBasePos = radioViewModel.transform.localPosition;
+            }
         }
 
         public void SetTorch(bool on)
         {
+            if (TorchOn != on)
+                AudioLibrary.Play2D("Interactions/sfx_torch_click", 0.65f, 0.96f, 1.05f);
             TorchOn = on;
             if (torchLight != null) torchLight.enabled = on;
             if (torchViewModel != null) torchViewModel.SetActive(on);
@@ -37,6 +52,8 @@ namespace Gamora.Player
 
         public void SetRadio(bool on)
         {
+            if (RadioActive != on && BeachAudioSynth.Instance == null)
+                AudioLibrary.Play2D("Interactions/sfx_radio_squelch_on", 0.65f, 0.96f, 1.04f);
             RadioActive = on;
             if (radioViewModel != null) radioViewModel.SetActive(on);
             BeachAudioSynth.Instance?.SetRadioPlaying(on);
