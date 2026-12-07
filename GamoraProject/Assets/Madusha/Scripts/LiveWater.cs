@@ -16,10 +16,11 @@ namespace Gamora.Madusha
         public Vector2 flow = new Vector2(0.015f, 0.009f);
         public float calmBump = 0.18f, rainBump = 0.5f;
         [Tooltip("Turn off sky reflections (for water inside the cave).")] public bool noSkyReflection;
+        [Tooltip("Render animated translucent caustic veins (underground cave spring).")] public bool isCavePool;
         [Range(0f, 1f)] public float smoothness = 0.88f;
 
-        Material _m; Vector2 _off; float _bumpPhase;
-        static Texture2D _normal;
+        Material _m; Vector2 _off, _bumpOff; float _bumpPhase;
+        static Texture2D _normal, _caustic;
 
         void Start()
         {
@@ -32,6 +33,11 @@ namespace Gamora.Madusha
             _m = GetComponent<MeshRenderer>().material;   // runtime copy of the material
             if (_normal == null) _normal = MakeNormal(256);
             if (_m.HasProperty("_BumpMap")) { _m.SetTexture("_BumpMap", _normal); _m.EnableKeyword("_NORMALMAP"); }
+            if (isCavePool)
+            {
+                if (_caustic == null) _caustic = MakeCausticMap(256);
+                if (_m.HasProperty("_BaseMap")) _m.SetTexture("_BaseMap", _caustic);
+            }
             if (_m.HasProperty("_Smoothness")) _m.SetFloat("_Smoothness", smoothness);
             if (noSkyReflection && _m.HasProperty("_EnvironmentReflections"))
             { _m.SetFloat("_EnvironmentReflections", 0f); _m.EnableKeyword("_ENVIRONMENTREFLECTIONS_OFF"); }
@@ -43,10 +49,39 @@ namespace Gamora.Madusha
             if (_m == null) return;
             float speed = 1f + Rain * 3f;
             _off += flow * speed * Time.deltaTime;
+            _bumpOff += new Vector2(-flow.y * 1.15f, flow.x * 0.9f) * speed * Time.deltaTime;
             var wobble = new Vector2(Mathf.Sin(Time.time * 0.37f), Mathf.Cos(Time.time * 0.29f)) * 0.015f;
             if (_m.HasProperty("_BaseMap")) _m.SetTextureOffset("_BaseMap", _off + wobble);
+            if (_m.HasProperty("_BumpMap")) _m.SetTextureOffset("_BumpMap", _bumpOff - wobble * 0.7f);
             if (_m.HasProperty("_BumpScale"))
                 _m.SetFloat("_BumpScale", Mathf.Lerp(calmBump, rainBump, Rain) * (0.8f + 0.2f * Mathf.Sin(Time.time * (1.3f + Rain * 6f) + _bumpPhase)));
+        }
+
+        /// <summary>Tileable soft underwater caustic veins for translucent cave pool water.</summary>
+        static Texture2D MakeCausticMap(int n)
+        {
+            var tex = new Texture2D(n, n, TextureFormat.RGBA32, true, false) { name = "CaveCaustics", wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Bilinear };
+            var px = new Color32[n * n];
+            for (int y = 0; y < n; y++)
+            {
+                float v = y / (float)n;
+                for (int x = 0; x < n; x++)
+                {
+                    float u = x / (float)n;
+                    float w1 = Mathf.Sin(2f * Mathf.PI * (2f * u + 3f * v) + 0.4f);
+                    float w2 = Mathf.Sin(2f * Mathf.PI * (-3f * u + 2f * v) + 1.9f);
+                    float w3 = Mathf.Sin(2f * Mathf.PI * (4f * u - 1f * v) + 3.1f);
+                    float ridge = 1f - Mathf.Abs(w1 * 0.45f + w2 * 0.35f + w3 * 0.20f);
+                    float vein = Mathf.Pow(Mathf.Clamp01(ridge), 3.6f);
+                    byte r = (byte)Mathf.Lerp(110f, 235f, vein);
+                    byte g = (byte)Mathf.Lerp(175f, 255f, vein);
+                    byte b = (byte)Mathf.Lerp(185f, 255f, vein);
+                    px[y * n + x] = new Color32(r, g, b, 255);
+                }
+            }
+            tex.SetPixels32(px);
+            tex.Apply(true);
+            return tex;
         }
 
         /// <summary>Tileable ripple normal map made from waves with whole-number frequencies.</summary>
