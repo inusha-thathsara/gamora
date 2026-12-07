@@ -38,8 +38,14 @@ namespace Gamora.Player
         float _verticalVelocity;
         float _pitch;
         float _stepTimer;
-        Vector3 _lastSafeGroundedPos;
-        bool _hasSafeGroundedPos;
+
+        struct MapBounds
+        {
+            public float MinX, MaxX, MinZ, MaxZ, MinY;
+        }
+
+        MapBounds _mapBounds;
+        bool _hasMapBounds;
 
         void Awake()
         {
@@ -54,6 +60,7 @@ namespace Gamora.Player
                 cameraPivot.gameObject.AddComponent<FirstPersonHands>();
 
             InitFootstepAudio();
+            InitMapBounds();
             SetupWalkableBridgeAndBounds();
 
             Cursor.lockState = CursorLockMode.Locked;
@@ -102,18 +109,7 @@ namespace Gamora.Player
             Vector3 velocity = input * speed + Vector3.up * _verticalVelocity;
             _cc.Move(velocity * Time.deltaTime);
 
-            if (_cc.isGrounded)
-            {
-                _lastSafeGroundedPos = transform.position;
-                _hasSafeGroundedPos = true;
-            }
-            else if (_hasSafeGroundedPos && transform.position.y < -12f)
-            {
-                _cc.enabled = false;
-                transform.position = _lastSafeGroundedPos + Vector3.up * 1.2f;
-                _verticalVelocity = 0f;
-                _cc.enabled = true;
-            }
+            CheckOutOfBoundsDeath();
 
             UpdateFootsteps(input.sqrMagnitude > 0.01f, isSprinting);
         }
@@ -234,6 +230,43 @@ namespace Gamora.Player
         {
             if (_proceduralFootstepClip != null)
                 Destroy(_proceduralFootstepClip);
+        }
+
+        void InitMapBounds()
+        {
+            string scene = SceneManager.GetActiveScene().name;
+            _hasMapBounds = true;
+            switch (scene)
+            {
+                case "Beach":
+                    _mapBounds = new MapBounds { MinX = -46.5f, MaxX = 46.5f, MinZ = -16.5f, MaxZ = 55.5f, MinY = -4f };
+                    break;
+                case "Jungle":
+                    _mapBounds = new MapBounds { MinX = -1f, MaxX = 151f, MinZ = -1f, MaxZ = 151f, MinY = 0f };
+                    break;
+                case "ArmyCamp":
+                    _mapBounds = new MapBounds { MinX = -32.5f, MaxX = 32.5f, MinZ = -32.5f, MaxZ = 53.5f, MinY = -3.5f };
+                    break;
+                case "TowerSite":
+                    _mapBounds = new MapBounds { MinX = -17.5f, MaxX = 17.5f, MinZ = -51.5f, MaxZ = 22.5f, MinY = -7f };
+                    break;
+                default:
+                    _hasMapBounds = false;
+                    _mapBounds = new MapBounds { MinY = -12f };
+                    break;
+            }
+        }
+
+        void CheckOutOfBoundsDeath()
+        {
+            if (_stats == null || _stats.IsDead) return;
+
+            Vector3 p = transform.position;
+            bool outOfBounds = p.y < _mapBounds.MinY ||
+                (_hasMapBounds && (p.x < _mapBounds.MinX || p.x > _mapBounds.MaxX || p.z < _mapBounds.MinZ || p.z > _mapBounds.MaxZ));
+
+            if (outOfBounds)
+                _stats.Kill();
         }
 
         void SetupWalkableBridgeAndBounds()
