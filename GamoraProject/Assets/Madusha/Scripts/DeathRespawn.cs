@@ -15,6 +15,8 @@ namespace Gamora.Madusha
         public static DeathRespawn I { get; private set; }
         public PlayerStats stats;
         public float respawnHealthPercent = 0.75f;
+        [Tooltip("If the player falls below this height (off the map), bring them back to the checkpoint.")]
+        public float fallY = -30f;
 
         Vector3 _checkpoint; Quaternion _checkpointRot;
         bool _busy;
@@ -34,6 +36,26 @@ namespace Gamora.Madusha
         public void SetCheckpointHere() { if (stats) SetCheckpoint(stats.transform.position, stats.transform.rotation); }
 
         void OnDied() { if (!_busy) StartCoroutine(DeathRoutine()); }
+
+        void Update()
+        {
+            if (!_busy && stats != null && !stats.IsDead && stats.transform.position.y < fallY) StartCoroutine(FallRoutine());
+        }
+
+        IEnumerator FallRoutine()
+        {
+            _busy = true;
+            var fx = MadushaScreenFX.I;
+            yield return fx.FadeTo(1f, 0.3f, Color.black);
+            var cc = stats.GetComponent<CharacterController>();
+            if (cc) cc.enabled = false;
+            stats.transform.SetPositionAndRotation(_checkpoint, _checkpointRot);
+            if (cc) cc.enabled = true;
+            yield return new WaitForSeconds(0.4f);
+            yield return fx.FadeTo(0f, 0.8f, Color.black);
+            fx.Message("You can't go that way.", 2f);
+            _busy = false;
+        }
 
         IEnumerator DeathRoutine()
         {

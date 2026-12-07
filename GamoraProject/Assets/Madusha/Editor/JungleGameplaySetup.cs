@@ -21,7 +21,7 @@ namespace Gamora.Editor
         const string H = "Assets/Madusha/Models/Horror/";   // skeleton, machete
         const float StartDepth = 0.08f, EndDepth = 0.78f;   // stay away from the beach gate and the cave mouth
 
-        static Terrain _t; static System.Random _r;
+        static Terrain _t; static System.Random _r; static Material _glint;
         static float R(float a, float b) => a + (float)_r.NextDouble() * (b - a);
 
         [MenuItem("Gamora/Madusha/Set Up Jungle Gameplay")]
@@ -30,6 +30,8 @@ namespace Gamora.Editor
             _t = JungleTerrainGenerator.FindTargetTerrain();
             if (_t == null) { EditorUtility.DisplayDialog("Jungle Gameplay", "Open the Jungle scene first.", "OK"); return; }
             MadushaEditorUtil.DeleteRoots(Root);
+            FoodModelBuilder.EnsureBuilt();
+            _glint = MadushaEditorUtil.GlintMaterial();
             _r = new System.Random(4242);
             MakeReadable(MJ + "CreepyTree_A_Vines.fbx"); MakeReadable(MJ + "CreepyTree_B_Vines.fbx"); MakeReadable(MJ + "CreepyTree_C_Vines.fbx");
 
@@ -90,6 +92,13 @@ namespace Gamora.Editor
                 Pickup(wild.transform, ids[_r.Next(ids.Length)], p); placed++;
             }
 
+            // 5b) torch batteries: a few, so the player has to look for them
+            var bats = Child(root, "Batteries");
+            foreach (var d in new[] { 0.28f, 0.52f, 0.7f })
+                Pickup(bats.transform, "battery", PathSide(d, _r.Next(2) == 0 ? 1 : -1, R(2.5f, 4f)));
+            var dc = GameObject.Find("DeadCamp");
+            if (dc != null) Pickup(bats.transform, "battery", Around(dc.transform.position, 1f, 2f));
+
             // 6) horror notes from the lost army crew
             var notes = Child(root, "Notes");
             MadushaEditorUtil.SpawnNote(notes.transform, PathSide(0.15f, 1, 2.2f), "Pvt. Silva - Day 3",
@@ -113,7 +122,7 @@ namespace Gamora.Editor
             var mach = Spawn(H + "Machete.fbx", mpos, dead.transform, face * Quaternion.Euler(12, 0, 18));
             AddLight(sk.transform, sp + Vector3.up * 1.2f + face * Vector3.forward * 0.8f, new Color(0.6f, 0.7f, 1f), 4f, 0.9f);   // cold moonlight
             MadushaEditorUtil.SpawnNote(dead.transform, sp + face * new Vector3(-0.5f, 0, 0.7f), "Kumara",
-                "If anyone finds this... I couldn't reach the cave.\n\nThe old ones carved a lock on the fuse door. I wrote the order so I won't forget:\n\nfirst the EYE that watches us,\nthen the MOON it hides behind,\nthen the MOUNTAIN where the tower stands,\nlast the SUN we'll never see again.\n\nBeware the walkers in the dark. If you hear footsteps behind you, don't run.\nTurn around and LOOK. They hate being seen.");
+                "If anyone finds this... I couldn't reach the cave.\n\nThe old ones carved a lock on the fuse door. I wrote their rhyme down, left to right, so I won't forget:\n\nFirst, what watches us from the trees.\nThen, what it hides behind at night.\nThen, where the tower stands.\nLast, what we'll never see again.\n\nBeware the walkers in the dark. If you hear footsteps behind you, don't run.\nTurn around and LOOK.");
 
             Selection.activeGameObject = root;
             UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(root.scene);
@@ -148,20 +157,26 @@ namespace Gamora.Editor
             var hz = p.AddComponent<HazardZone>(); hz.damagePerSecond = 10f; hz.warningMessage = "Poison plant! Don't touch it.";
             hz.pulseLight = AddLight(p.transform, pos + Vector3.up * 0.7f, new Color(0.7f, 0.2f, 1f), 3f, 1f);
         }
-        static void Pickup(Transform parent, string id, Vector3 pos)
+        public static void Pickup(Transform parent, string id, Vector3 pos)
         {
-            string model = id == "apple" ? "LowPolyApple" : id == "berries" ? "LowPolyBerries" : id == "coconut" ? "LowPolyCoconut" : "LowPolyClothScrap";
-            string label = id == "apple" ? "Apple" : id == "berries" ? "Berries" : id == "coconut" ? "Coconut" : "Cloth Scrap";
-            var g = Spawn(J + model + ".fbx", pos + Vector3.up * 0.05f, parent, Quaternion.Euler(0, R(0, 360), 0));
+            if (_r == null) _r = new System.Random(4243);
+            if (_glint == null) _glint = MadushaEditorUtil.GlintMaterial();
+            string label = id == "apple" ? "Apple" : id == "berries" ? "Berries" : id == "coconut" ? "Coconut" : id == "battery" ? "Battery" : "Cloth Scrap";
+            string model = ModelFor(id);
+            var g = Spawn(model, pos + (model.EndsWith(".prefab") ? Vector3.zero : Vector3.up * 0.05f), parent, Quaternion.Euler(0, R(0, 360), 0));
             g.name = "Pickup_" + label;
             var b = g.AddComponent<BoxCollider>(); b.center = Vector3.up * 0.25f; b.size = new Vector3(0.7f, 0.6f, 0.7f);   // easy to aim at
-            var pick = g.AddComponent<PickupItem>();
-            var so = new SerializedObject(pick);
-            so.FindProperty("itemId").stringValue = id;
-            so.FindProperty("displayName").stringValue = label;
-            so.ApplyModifiedPropertiesWithoutUndo();
-            AddLight(g.transform, pos + Vector3.up * 0.6f, new Color(1f, 0.85f, 0.5f), 1.8f, 0.7f);   // soft glow so items are findable in the dark
+            foreach (var rr in g.GetComponentsInChildren<Renderer>()) rr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            var pick = g.AddComponent<MadushaPickup>();   // our own pickup: respects the bag limit, floating glint instead of a real light (much faster)
+            pick.itemId = id; pick.displayName = label; pick.glintMaterial = _glint;
         }
+        /// <summary>Model used for a pickup id (berries + coconut = our nicer procedural low-poly models).</summary>
+        public static string ModelFor(string id) =>
+            id == "apple" ? J + "LowPolyApple.fbx" :
+            id == "berries" ? FoodModelBuilder.BerriesPrefab :
+            id == "coconut" ? FoodModelBuilder.CoconutPrefab :
+            id == "battery" ? FoodModelBuilder.BatteryPrefab : J + "LowPolyClothScrap.fbx";
+
         static void Clearing(Transform parent, string name, float depth, int side, System.Action<Transform> fill)
         {
             var g = new GameObject(name).transform; g.SetParent(parent);

@@ -21,6 +21,8 @@ namespace Gamora.Madusha
         float _sunI, _fogD, _ambI, _skyExp = -1f; Color _sunC, _fogC; Material _sky;
         VineSway[] _vines; GlowingEyes[] _eyes;
         float _night;
+        /// <summary>Set by the rain: thicker fog in the storm (1 = normal).</summary>
+        public static float ExtraFog = 1f;
 
         public float Night => _night;
 
@@ -48,7 +50,7 @@ namespace Gamora.Madusha
             _night = Mathf.MoveTowards(_night, Mathf.Max(target, obj != null && obj.Step >= 4 ? 1f : 0f), Time.deltaTime * 0.08f);
 
             if (sun) { sun.intensity = Mathf.Lerp(_sunI, _sunI * nightLightScale, _night); sun.color = Color.Lerp(_sunC, nightLightColor, _night); }
-            RenderSettings.fogDensity = Mathf.Lerp(_fogD, _fogD * nightFogScale, _night);
+            RenderSettings.fogDensity = Mathf.Lerp(_fogD, _fogD * nightFogScale, _night) * ExtraFog;
             RenderSettings.fogColor = Color.Lerp(_fogC, nightFogColor, _night);
             RenderSettings.ambientIntensity = Mathf.Lerp(_ambI, _ambI * 0.35f, _night);
             if (_sky != null && _skyExp >= 0f) _sky.SetFloat("_Exposure", Mathf.Lerp(_skyExp, _skyExp * 0.25f, _night));

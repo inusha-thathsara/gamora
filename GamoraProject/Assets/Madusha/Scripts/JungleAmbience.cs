@@ -37,7 +37,7 @@ namespace Gamora.Madusha
             _screech = AudioLibrary.Load("Jungle/sfx_monkey_chatter") ?? Screech();
             _drip = AudioLibrary.Load("Jungle/sfx_water_drip") ?? Drip();
             _creak = AudioLibrary.Load("Jungle/sfx_cave_creak") ?? Creak(rng);
-            _static = AudioLibrary.Load("Interactions/sfx_radio_static_loop") ?? StaticNoise(rng);
+            _static = RadioTune(new System.Random(21));                       // radio being tuned (frequency sweep + crackle)
             _chime = AudioLibrary.Load("Jungle/sfx_crystal_chime") ?? Chime();
             _rumble = AudioLibrary.Load("Jungle/sfx_stone_door_rumble") ?? Rumble(rng);
             _stoneClick = AudioLibrary.Load("Jungle/sfx_stone_dial_click") ?? _snap;
@@ -45,6 +45,8 @@ namespace Gamora.Madusha
             _footstep = AudioLibrary.Load("Footsteps/step_dirt_leaves_01") ?? _snap;
             _wind = Loop(_windClip); _insects = Loop(_insectClip); _cave = Loop(_caveClip); _cave.volume = 0;
             _sfx2D = gameObject.AddComponent<AudioSource>(); _sfx2D.spatialBlend = 0;
+            _ear = gameObject.AddComponent<AudioSource>(); _ear.spatialBlend = 0; _ear.playOnAwake = false;
+            _earClips = new[] { EarWhisper(new System.Random(31)), EarWhisper(new System.Random(32)), EarWhisper(new System.Random(33)), Breath(new System.Random(34)) };
         }
         AudioSource Loop(AudioClip c) { var s = gameObject.AddComponent<AudioSource>(); s.clip = c; s.loop = true; s.spatialBlend = 0; s.Play(); return s; }
 
@@ -52,6 +54,33 @@ namespace Gamora.Madusha
         {
             if (player == null) { var p = FindAnyObjectByType<Gamora.Player.PlayerStats>(); if (p) player = p.transform; }
             StartCoroutine(RandomSounds());
+            StartCoroutine(EarWhispers());
+        }
+
+        // ---------------- something whispering right into your ear ----------------
+        AudioSource _ear; AudioClip[] _earClips; JungleDusk _dusk;
+        IEnumerator EarWhispers()
+        {
+            yield return new WaitForSeconds(Random.Range(25f, 40f));
+            while (true)
+            {
+                if (_dusk == null) _dusk = FindAnyObjectByType<JungleDusk>();
+                float night = _dusk != null ? _dusk.Night : 0.3f;
+                // more often at night and in the cave
+                float wait = Random.Range(22f, 50f) * Mathf.Lerp(1f, 0.45f, Mathf.Max(night, _caveBlend));
+                yield return new WaitForSeconds(wait);
+                if (Time.timeScale <= 0f) continue;
+                var clip = _earClips[Random.Range(0, _earClips.Length)];
+                float from = Random.value < 0.5f ? -0.95f : 0.95f;
+                float to = Random.value < 0.35f ? -from * 0.8f : from;   // sometimes it moves behind your head to the other ear
+                _ear.clip = clip; _ear.volume = volume * Random.Range(0.45f, 0.7f); _ear.pitch = Random.Range(0.85f, 1.05f);
+                _ear.Play();
+                for (float t = 0; t < clip.length / _ear.pitch; t += Time.deltaTime)
+                {
+                    _ear.panStereo = Mathf.Lerp(from, to, t / (clip.length / _ear.pitch));
+                    yield return null;
+                }
+            }
         }
 
         void Update()
@@ -98,6 +127,104 @@ namespace Gamora.Madusha
         public void PlayFootstepAt(Vector3 pos) { Play3D(_footstep, pos, 0.85f); }
         public void PlayWhisperAt(Vector3 pos) { Play3D(_whisper, pos, 1f); }
         public void PlayPaper() { if (_sfx2D) _sfx2D.PlayOneShot(_paper, volume * 0.7f); }
+        public void PlayCrystalCrackAt(Vector3 pos) { if (_crack == null) _crack = CrystalCrack(new System.Random(8)); Play3D(_crack, pos, 1f); }
+        AudioClip _crack;
+        public void PlayPickup() { if (_sfx2D) { _sfx2D.pitch = 1.6f; _sfx2D.PlayOneShot(_chime, volume * 0.25f); _sfx2D.pitch = 1f; } }
+        public void PlayScreechAt(Vector3 pos) { if (_batScreech == null) _batScreech = Screech(); Play3D(_batScreech, pos, 1f); }
+        AudioClip _batScreech;
+        public void PlayFlutterAt(Vector3 pos) { if (_flutter == null) _flutter = Flutter(); Play3D(_flutter, pos, 1f); }
+        public void PlayThunder(float delay)
+        {
+            if (_thunder == null) _thunder = Rumble(new System.Random(99));
+            if (_sfx2D) StartCoroutine(After(delay, () => { _sfx2D.pitch = Random.Range(0.6f, 0.85f); _sfx2D.PlayOneShot(_thunder, volume * 1.3f); _sfx2D.pitch = 1f; }));
+        }
+        static IEnumerator After(float s, System.Action a) { yield return new WaitForSeconds(s); a(); }
+        /// <summary>True while the player stands under the cave ceiling.</summary>
+        public bool InCave => _inCave;
+        /// <summary>0 = outside, 1 = deep in the cave (smoothed).</summary>
+        public float CaveBlend => _caveBlend;
+        AudioClip _flutter, _thunder;
+        /// <summary>Radio being tuned: whistling carrier sweeping across frequencies, crackle, a few beeps, squelch at the end.</summary>
+        static AudioClip RadioTune(System.Random r)
+        {
+            float len = 3.4f; int n = (int)(len * SR); var d = new float[n];
+            float lp = 0, ph = 0, crackle = 0;
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)SR;
+                float w = (float)r.NextDouble() * 2 - 1;
+                lp += 0.45f * (w - lp);
+                float hiss = (w - lp) * 0.35f;                                    // thin radio hiss
+                if (r.NextDouble() < 0.0009) crackle = 1f; crackle *= 0.995f;      // pops and crackles
+                float f = 500f + 1700f * Mathf.Abs(Mathf.Sin(t * 1.1f + Mathf.Sin(t * 3.7f) * 0.6f));   // tuning sweep
+                ph += 2f * Mathf.PI * f / SR;
+                float lockIn = Mathf.Clamp01((len - 0.9f - t) / 0.6f);             // whistle fades as it "locks" on
+                float whistle = Mathf.Sin(ph) * 0.16f * lockIn;
+                float beep = (t > 1.2f && t < 2.3f && Mathf.Sin(2 * Mathf.PI * 7f * t) > 0.3f) ? Mathf.Sin(2 * Mathf.PI * 1050f * t) * 0.09f : 0f;   // morse-like beeps
+                float am = 0.6f + 0.4f * Mathf.Sin(2 * Mathf.PI * 9f * t + Mathf.Sin(t * 23f));   // fading signal
+                float squelch = t > len - 0.25f ? 0f : 1f;
+                d[i] = (hiss * am + whistle + beep + crackle * w * 0.5f) * squelch * Env(t, 0.03f, 0.05f, len);
+                if (t > len - 0.3f && t < len - 0.25f) d[i] += w * 0.6f;                // squelch burst
+            }
+            return Make("RadioTune", d);
+        }
+
+        /// <summary>Breathy murmured syllables (no real words) - played very close in one ear.</summary>
+        static AudioClip EarWhisper(System.Random r)
+        {
+            float len = 2.2f + (float)r.NextDouble(); int n = (int)(len * SR); var d = new float[n];
+            float a = 0, b = 0, c = 0, sy = 0, next = 0, target = 0, s = 0;
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)SR; float w = (float)r.NextDouble() * 2 - 1;
+                a += 0.22f * (w - a); b += 0.12f * (a - b); c += 0.5f * (w - c);
+                float voice = (a - b) * 2.2f;                          // breathy "vowel" band
+                float sss = (w - c) * 0.6f;                            // sharp "s" hiss
+                if (t >= next) { target = r.NextDouble() < 0.75 ? 1f : 0f; s = r.NextDouble() < 0.25 ? 1f : 0f; next = t + 0.08f + (float)r.NextDouble() * 0.22f; }
+                sy += (target - sy) * 0.004f;                           // syllable envelope
+                d[i] = (voice * sy + sss * s * sy * 0.6f) * Env(t, 0.15f, 0.4f, len) * 1.4f;
+            }
+            return Make("EarWhisper", d);
+        }
+
+        static AudioClip Breath(System.Random r)
+        {
+            float len = 2.8f; int n = (int)(len * SR); var d = new float[n]; float a = 0, b = 0;
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)SR; float w = (float)r.NextDouble() * 2 - 1;
+                a += 0.08f * (w - a); b += 0.02f * (a - b);
+                float env = Mathf.Pow(Mathf.Max(0f, Mathf.Sin(Mathf.PI * t / 1.3f)), 2f) + (t > 1.4f ? 0.7f * Mathf.Pow(Mathf.Max(0f, Mathf.Sin(Mathf.PI * (t - 1.4f) / 1.3f)), 2f) : 0f);
+                d[i] = (a - b) * 5f * env;
+            }
+            return Make("Breath", d);
+        }
+
+        static AudioClip CrystalCrack(System.Random r)
+        {
+            float len = 0.9f; int n = (int)(len * SR); var d = new float[n];
+            float[] f = { 2350f, 3170f, 4380f, 5910f, 7300f };
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)SR; float v = 0f;
+                for (int k = 0; k < f.Length; k++) v += Mathf.Sin(2 * Mathf.PI * f[k] * t) * Mathf.Exp(-t * (6f + k * 3f)) / (k + 1);
+                float click = t < 0.03f ? ((float)r.NextDouble() * 2 - 1) * (1f - t / 0.03f) : 0f;
+                d[i] = (v * 0.35f + click * 0.8f) * Env(t, 0.002f, 0.2f, len);
+            }
+            return Make("CrystalCrack", d);
+        }
+
+        static AudioClip Flutter()
+        {
+            var r = new System.Random(5); float len = 2.5f; int n = (int)(len * SR); var d = new float[n]; float lp = 0;
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)SR; lp += 0.3f * (((float)r.NextDouble() * 2 - 1) - lp);
+                float flap = Mathf.Pow(Mathf.Abs(Mathf.Sin(2 * Mathf.PI * (11f + 3f * Mathf.Sin(t * 3f)) * t)), 6f);
+                d[i] = lp * flap * Env(t, 0.1f, 0.8f, len) * 1.4f;
+            }
+            return Make("Flutter", d);
+        }
 
         // ---------------- synth ----------------
         static AudioClip Make(string n, float[] d) { var c = AudioClip.Create(n, d.Length, 1, SR, false); c.SetData(d, 0); return c; }

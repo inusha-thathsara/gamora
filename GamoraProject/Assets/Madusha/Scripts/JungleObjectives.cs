@@ -22,6 +22,10 @@ namespace Gamora.Madusha
 
         int _step;
         public int Step => _step;
+        [Tooltip("Food items and notes to gather before the radio points the player to the cave.")]
+        public int foodGoal = 3, notesGoal = 3;
+        int _food; bool _gathered;
+        static readonly System.Collections.Generic.HashSet<string> FoodIds = new() { "apple", "berries", "coconut" };
         Coroutine _radio;
 
         void Awake() { I = this; }
@@ -34,11 +38,34 @@ namespace Gamora.Madusha
             if (messageBanner) messageBanner.SetActive(false);
             PickupItem.OnAnyItemPickedUp += OnPickup;
 
-            SetObjective("Find the cave hidden deep in the jungle.");
-            StartCoroutine(Delayed(3f, () => Radio("...kzzt... survivor... if you hear this... the tower needs a FUSE... old army supply cave... north, past the dark trees... kzzt...")));
+            ShowGather();
+            StartCoroutine(Delayed(3f, () => Radio("...kzzt... survivor... night is coming... find food... the lost crew left notes... read them... kzzt...")));
         }
 
         void OnDestroy() { PickupItem.OnAnyItemPickedUp -= OnPickup; }
+
+        // ---------- gathering (start of the jungle) ----------
+        public void OnItemPicked(string id)
+        {
+            if (FoodIds.Contains(id)) _food++;
+            if (id == "battery" && _step >= 1) return;
+            if (!_gathered && _step == 0) ShowGather();
+        }
+
+        public void OnNoteRead() { if (!_gathered && _step == 0) ShowGather(); }
+
+        void ShowGather()
+        {
+            int notes = MadushaJournal.Count;
+            if (!_gathered && _food >= foodGoal && notes >= notesGoal)
+            {
+                _gathered = true;
+                SetObjective("The notes speak of an old army supply cave, north past the dead trees. Find it before dark.");
+                Radio("...kzzt... the tower needs a FUSE... old army supply cave... north... past the dark trees... kzzt...");
+                return;
+            }
+            SetObjective($"Survive the jungle. Gather food ({Mathf.Min(_food, foodGoal)}/{foodGoal}) and find the lost soldiers' notes ({Mathf.Min(notes, notesGoal)}/{notesGoal}).\n[Tab] Bag   [J] Journal   [F] Torch");
+        }
 
         // ---------- events ----------
         public void OnReached(string id)
@@ -47,13 +74,13 @@ namespace Gamora.Madusha
             {
                 _step = 1;
                 DeathRespawn.I?.SetCheckpointHere();
-                SetObjective("Explore the cave. Rest by the campfire [E] if you're hurt. Cook food at the pot.");
+                SetObjective("Explore the cave. Rest by the campfire [E] if you're hurt. Keep your torch alive - batteries are rare.");
                 Radio("...kzzt... careful in there... the old crew rigged it with traps... kzzt...");
             }
             else if (id == "door" && _step < 2)
             {
                 _step = 2;
-                SetObjective("A stone lock seals the way. Find and touch 3 glowing crystals to wake it (0/3).");
+                SetObjective("A dead stone lock seals the way. Break off 3 glowing crystal shards [E] from the tunnel walls (0/3), then place them in the lock.");
                 Radio("...kzzt... the stone lock... the crystals power it... the code... Kumara wrote it down... kzzt...");
             }
         }
@@ -61,12 +88,14 @@ namespace Gamora.Madusha
         public void OnCrystalLit(int lit, int total)
         {
             if (_step < 2) _step = 2;
-            if (lit < total) SetObjective($"A stone lock seals the way. Find and touch 3 glowing crystals ({lit}/{total}).");
+            SetObjective(lit < total
+                ? $"A dead stone lock seals the way. Break off 3 glowing crystal shards [E] from the tunnel walls ({lit}/{total}), then place them in the lock."
+                : "You have the crystal shards. Place them in the stone lock [E].");
         }
 
         public void OnLockPowered()
         {
-            SetObjective("The lock is awake. Turn the 4 symbols [E] into the right order. A note in the jungle may tell you.");
+            SetObjective("The lock is awake. Turn the dials [E] into the right order. Maybe one of the notes knows it... [J]");
         }
 
         public void OnDoorOpened()

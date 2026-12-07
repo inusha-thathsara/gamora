@@ -99,7 +99,7 @@ namespace Gamora.Editor
             // ---------- notes in the cave ----------
             var caveNotes = new GameObject("Notes"); caveNotes.transform.SetParent(root.transform);
             MadushaEditorUtil.SpawnNote(caveNotes.transform, Floor(cc + cr * 1.2f - cf * 1.6f), "Sgt. Fernando",
-                "This fire is the only safe place. Rest here.\n\nThe fuse door has an old stone lock. Three small glowing crystals in the tunnel walls wake it up. I hid them well.\n\nKumara knew the symbol order. He went into the jungle and never came back.");
+                "This fire is the only safe place. Rest here.\n\nThe fuse door has an old stone lock. It only wakes when you set three glowing crystals into it. Small ones grow out of the tunnel walls further in - break them off.\n\nKumara knew the symbol order. He went into the jungle and never came back.");
             {
                 PathAt(sDoor - 1.5f, out var nc, out var nf);
                 MadushaEditorUtil.SpawnNote(caveNotes.transform, Floor(nc - nf * 2.5f + Vector3.Cross(Vector3.up, nf) * 1.5f), "Sgt. Fernando - last entry",
@@ -162,6 +162,16 @@ namespace Gamora.Editor
             so.ApplyModifiedPropertiesWithoutUndo();
             AddLight(fuse.transform, fp + Vector3.up * 1.3f, new Color(1f, 0.6f, 0.2f), 3f, 1.5f);
 
+            // ---------- torch batteries: one at the camp, one between the traps ----------
+            var bat = new GameObject("Batteries"); bat.transform.SetParent(root.transform);
+            JungleGameplaySetup.Pickup(bat.transform, "battery", Floor(cc + cr * 2.6f - cf * 0.8f));
+            { PathAt(sChamber + left * 0.48f, out var bc, out var bf); JungleGameplaySetup.Pickup(bat.transform, "battery", Floor(bc + Vector3.Cross(Vector3.up, bf) * 1.3f)); }
+
+            // ---------- a dark pool with dripping water in the rest chamber ----------
+            CavePool(root.transform, cc, cr, cf);
+            // ---------- bats burst out of the cave the first time the player comes near ----------
+            Bats(root.transform, entrance.transform.position, total);
+
             Selection.activeGameObject = root;
             UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(root.scene);
             Debug.Log($"Cave gameplay placed. Tunnel length {total:F0} m, rest chamber at {sChamber:F0} m, fuse at {sFuse:F0} m.");
@@ -208,6 +218,107 @@ namespace Gamora.Editor
             AddBox(t, Vector3.zero, new Vector3(half * 2f, 3f, 2f), true);
             t.AddComponent<ObjectiveTrigger>().id = "door";
             return d;
+        }
+
+        static void CavePool(Transform parent, Vector3 cc, Vector3 cr, Vector3 cf)
+        {
+            // try a few spots around the chamber and keep the flattest, roomiest one (away from fire and bedroll)
+            const int seg = 24;
+            float[] bestR = null; Vector3 centre = Vector3.zero; float level = 0f, bestArea = -1f;
+            foreach (var dir in new[] { (-cr + cf * 0.8f).normalized, -cr, (-cr - cf * 0.8f).normalized, cf, -cf, (cr - cf).normalized })
+            {
+                var o = Floor(cc) + Vector3.up * 0.6f;
+                float d = Physics.Raycast(o, dir, out var hit, 14f) ? hit.distance : 6f;
+                foreach (var k in new[] { 0.5f, 0.65f })
+                {
+                    var c = Floor(cc + dir * d * k);
+                    if ((c - cc).magnitude < 2.2f || (c - (cc + cr * 2.2f)).magnitude < 1.8f) continue;
+                    float lv = c.y + 0.04f;
+                    var radii = new float[seg]; float area = 0f;
+                    for (int i = 0; i < seg; i++)
+                    {
+                        float a = i * Mathf.PI * 2f / seg; var v = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a));
+                        float r = 0.2f;
+                        while (r < 1.6f)
+                        {
+                            float y = Floor(c + v * (r + 0.1f)).y;
+                            if (y > lv + 0.01f) { r += 0.1f; break; }    // floor rises above the water: tuck the edge under it
+                            if (y < lv - 0.12f) break;                     // floor drops away: stop before the drop
+                            r += 0.1f;
+                        }
+                        radii[i] = r; area += r * r;
+                    }
+                    if (area > bestArea) { bestArea = area; bestR = radii; centre = c; level = lv; }
+                }
+            }
+            if (bestR == null) return;
+
+            var verts = new List<Vector3> { Vector3.zero }; var tris = new List<int>();
+            for (int i = 0; i < seg; i++)
+            {
+                float a = i * Mathf.PI * 2f / seg, r = (bestR[i] + bestR[(i + 1) % seg] + bestR[(i + seg - 1) % seg]) / 3f;   // smooth the outline
+                verts.Add(new Vector3(Mathf.Cos(a) * r, 0, Mathf.Sin(a) * r));
+            }
+            float radius = 0f; foreach (var r in bestR) radius = Mathf.Max(radius, r);
+            for (int i = 0; i < seg; i++) { tris.Add(0); tris.Add((i + 1) % seg + 1); tris.Add(i + 1); }
+            var mesh = new Mesh { name = "CavePool" };
+            mesh.SetVertices(verts); mesh.SetTriangles(tris, 0); mesh.RecalculateNormals();
+            if (mesh.normals[0].y < 0f) { tris.Reverse(); mesh.SetTriangles(tris, 0); mesh.RecalculateNormals(); }
+            mesh.RecalculateBounds();
+            mesh = MadushaEditorUtil.SaveMeshAsset(mesh, "Assets/Madusha/Meshes/CavePool.asset");
+
+            var g = new GameObject("CavePool"); g.transform.SetParent(parent);
+            g.transform.position = new Vector3(centre.x, level, centre.z);
+            g.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var mr = g.AddComponent<MeshRenderer>();
+            mr.sharedMaterial = MadushaEditorUtil.Lit("Mat_CaveWater", new Color(0.03f, 0.08f, 0.09f), 0.95f);
+            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            var lw = g.AddComponent<LiveWater>(); lw.calmBump = 0.12f; lw.flow = new Vector2(0.004f, 0.003f); lw.noSkyReflection = true;
+
+            // water dripping from the ceiling into the pool
+            float ceil = Physics.Raycast(g.transform.position + Vector3.up * 0.3f, Vector3.up, out var ch, 12f) ? ch.point.y - 0.1f : level + 4f;
+            var dg = new GameObject("CeilingDrips"); dg.transform.SetParent(g.transform);
+            dg.transform.position = new Vector3(centre.x, ceil, centre.z);
+            var ps = dg.AddComponent<ParticleSystem>();
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var main = ps.main;
+            main.startLifetime = Mathf.Sqrt(2f * Mathf.Max(0.5f, ceil - level) / 9.81f);
+            main.startSpeed = 0f; main.startSize = 0.03f; main.gravityModifier = 1f; main.maxParticles = 40;
+            main.startColor = new Color(0.7f, 0.85f, 0.9f, 0.7f); main.simulationSpace = ParticleSystemSimulationSpace.World;
+            var em = ps.emission; em.rateOverTime = 3f;
+            var sh = ps.shape; sh.shapeType = ParticleSystemShapeType.Sphere; sh.radius = radius * 0.5f;
+            var pr = dg.GetComponent<ParticleSystemRenderer>();
+            pr.sharedMaterial = MadushaEditorUtil.ParticleMaterial(); pr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            ps.Play();
+        }
+
+        static void Bats(Transform parent, Vector3 entrancePos, float total)
+        {
+            var route = new List<Vector3>();
+            float sStart = Mathf.Min(total * 0.42f, 34f);
+            for (float s = sStart; s > 0.5f; s -= 2f)                      // deep inside -> the mouth, halfway up the tunnel
+            {
+                PathAt(s, out var c, out _);
+                var fl = Floor(c);
+                float ceil = Physics.Raycast(fl + Vector3.up * 0.5f, Vector3.up, out var h, 12f) ? h.point.y : fl.y + 4f;
+                route.Add(new Vector3(c.x, fl.y + Mathf.Clamp((ceil - fl.y) * 0.55f, 1.5f, 3f), c.z));
+            }
+            PathAt(0.5f, out var m, out var inward);
+            var mouth = Floor(m) + Vector3.up * 2.2f;
+            route.Add(mouth);
+            float mouthDist = 0f;
+            for (int i = 1; i < route.Count; i++) mouthDist += Vector3.Distance(route[i - 1], route[i]);
+            var outward = -inward; var side = Vector3.Cross(Vector3.up, outward).normalized;
+            route.Add(mouth + outward * 5f + Vector3.up * 2f);              // out over the player and up into the sky
+            route.Add(mouth + outward * 13f + Vector3.up * 6f + side * 2f);
+            route.Add(mouth + outward * 24f + Vector3.up * 14f + side * 6f);
+            route.Add(mouth + outward * 38f + Vector3.up * 28f + side * 12f);
+
+            var g = new GameObject("BatSwarm"); g.transform.SetParent(parent);
+            var bs = g.AddComponent<BatSwarm>();
+            bs.route = route.ToArray(); bs.mouthDistance = mouthDist;
+            bs.triggerPoint = entrancePos; bs.triggerDistance = 18f;
+            bs.batMaterial = MadushaEditorUtil.Lit("Mat_Bat", new Color(0.05f, 0.04f, 0.045f), 0.2f);
         }
 
         static void Spike(Transform parent, float s)

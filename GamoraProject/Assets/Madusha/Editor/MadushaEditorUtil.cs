@@ -35,8 +35,69 @@ namespace Gamora.Editor
             return m;
         }
 
-        /// <summary>A readable paper note lying at pos (with a faint warm light so it can be found).</summary>
-        public static GameObject SpawnNote(Transform parent, Vector3 pos, string title, string body)
+        /// <summary>URP Lit material: created if missing, colour/smoothness updated if it exists.</summary>
+        public static Material Lit(string name, Color baseColor, float smoothness)
+        {
+            var m = GetOrCreateMaterial(name, baseColor);
+            m.SetColor("_BaseColor", baseColor);
+            if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", smoothness);
+            m.enableInstancing = true;
+            EditorUtility.SetDirty(m);
+            return m;
+        }
+
+        /// <summary>URP Unlit material with an HDR colour (glows; cheap - no real light).</summary>
+        public static Material UnlitGlow(string name, Color hdr)
+        {
+            string path = "Assets/Madusha/Materials/" + name + ".mat";
+            var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (m == null)
+            {
+                m = new Material(Shader.Find("Universal Render Pipeline/Unlit")) { name = name };
+                AssetDatabase.CreateAsset(m, path);
+            }
+            m.SetColor("_BaseColor", hdr); m.enableInstancing = true;
+            EditorUtility.SetDirty(m);
+            return m;
+        }
+
+        public static Material GlintMaterial() => UnlitGlow("Mat_PickupGlint", new Color(2.4f, 2.0f, 0.9f));
+
+        /// <summary>Particle material that ships with URP (soft round particle, alpha blended).</summary>
+        public static Material ParticleMaterial() =>
+            AssetDatabase.LoadAssetAtPath<Material>("Packages/com.unity.render-pipelines.universal/Runtime/Materials/ParticlesUnlit.mat");
+
+        /// <summary>Saves a mesh as an asset. If the asset already exists, its data is replaced (keeps the same GUID,
+        /// so scenes/prefabs that use it update correctly).</summary>
+        public static Mesh SaveMeshAsset(Mesh mesh, string path)
+        {
+            var dir = System.IO.Path.GetDirectoryName(path).Replace('\\', '/');
+            EnsureFolder(dir);
+            var existing = AssetDatabase.LoadAssetAtPath<Mesh>(path);
+            if (existing == null) { AssetDatabase.CreateAsset(mesh, path); return mesh; }
+            existing.Clear();
+            existing.indexFormat = mesh.indexFormat;
+            existing.SetVertices(mesh.vertices);
+            existing.SetNormals(mesh.normals);
+            if (mesh.uv != null && mesh.uv.Length == mesh.vertexCount) existing.SetUVs(0, mesh.uv);
+            existing.subMeshCount = mesh.subMeshCount;
+            for (int i = 0; i < mesh.subMeshCount; i++) existing.SetTriangles(mesh.GetTriangles(i), i);
+            existing.RecalculateBounds();
+            EditorUtility.SetDirty(existing);
+            return existing;
+        }
+
+        public static void EnsureFolder(string path)
+        {
+            if (AssetDatabase.IsValidFolder(path)) return;
+            var parent = System.IO.Path.GetDirectoryName(path).Replace('\\', '/');
+            EnsureFolder(parent);
+            AssetDatabase.CreateFolder(parent, System.IO.Path.GetFileName(path));
+        }
+
+        /// <summary>A readable paper note lying at pos (with a faint green glow so it can be found).
+        /// symbols (optional) are drawn as pictures on the note, e.g. the lock code.</summary>
+        public static GameObject SpawnNote(Transform parent, Vector3 pos, string title, string body, string[] symbols = null)
         {
             var g = GameObject.CreatePrimitive(PrimitiveType.Quad);
             g.name = "Note_" + title;
@@ -47,7 +108,7 @@ namespace Gamora.Editor
             Object.DestroyImmediate(g.GetComponent<MeshCollider>());
             var b = g.AddComponent<BoxCollider>(); b.size = new Vector3(2.2f, 2f, 2.5f);   // easy to aim at
             g.GetComponent<MeshRenderer>().sharedMaterial = GetOrCreateMaterial("Mat_NoteGlowGreen", new Color(0.8f, 0.85f, 0.6f), new Color(0.25f, 1.2f, 0.3f));   // soft green glow
-            var n = g.AddComponent<Gamora.Madusha.NotePickup>(); n.title = title; n.body = body;
+            var n = g.AddComponent<Gamora.Madusha.NotePickup>(); n.title = title; n.body = body; n.symbols = symbols;
             var lg = new GameObject("NoteLight"); lg.transform.SetParent(g.transform, false);
             lg.transform.position = pos + Vector3.up * 0.5f;
             var l = lg.AddComponent<Light>(); l.type = LightType.Point; l.color = new Color(0.35f, 1f, 0.4f); l.range = 3f; l.intensity = 1.3f; l.shadows = LightShadows.None;
