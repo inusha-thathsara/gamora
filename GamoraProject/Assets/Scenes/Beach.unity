@@ -797,7 +797,7 @@ ParticleSystem:
           m_PostInfinity: 2
           m_RotationOrder: 4
       cycleCount: 1
-      repeatInterval: 0.0001
+      repeatInterval: 0.01
       probability: 1
   SizeModule:
     enabled: 1
@@ -5175,7 +5175,7 @@ ParticleSystem:
           m_PostInfinity: 2
           m_RotationOrder: 4
       cycleCount: 1
-      repeatInterval: 0.0001
+      repeatInterval: 0.01
       probability: 1
   SizeModule:
     enabled: 1
@@ -9456,7 +9456,7 @@ ParticleSystem:
           m_PostInfinity: 2
           m_RotationOrder: 4
       cycleCount: 1
-      repeatInterval: 0.0001
+      repeatInterval: 0.01
       probability: 1
   SizeModule:
     enabled: 1
@@ -16701,7 +16701,7 @@ ParticleSystem:
           m_PostInfinity: 2
           m_RotationOrder: 4
       cycleCount: 1
-      repeatInterval: 0.0001
+      repeatInterval: 0.01
       probability: 1
   SizeModule:
     enabled: 1
@@ -23694,6 +23694,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 2d634ae2bb52f2147839576493095da1, type: 2}
   - {fileID: 11400000, guid: 7cf0b4ac57008664eb34dc1ee3944e35, type: 2}
   - {fileID: 11400000, guid: fa7f957b7b5144d46b764d7854164f1c, type: 2}
+  startingItems: []
 --- !u!114 &1617600810
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -23750,6 +23751,10 @@ MonoBehaviour:
   cameraPivot: {fileID: 682138944}
   mouseSensitivity: 0.15
   maxLookAngle: 85
+  footstepClip: {fileID: 0}
+  walkStepInterval: 0.52
+  sprintStepInterval: 0.34
+  footstepVolume: 0.45
 --- !u!143 &1617600813
 CharacterController:
   m_ObjectHideFlags: 0
@@ -24505,7 +24510,9 @@ MonoBehaviour:
   spawnPoint: {fileID: 0}
   fleeTarget: {fileID: 400598450}
   jumpDuration: 0.65
-  fleeDuration: 2.2
+  fleeDuration: 4.2
+  foreshadowRadius: 8
+  scratchDamage: 8
 --- !u!114 &1702130956
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -26714,7 +26721,7 @@ ParticleSystem:
           m_PostInfinity: 2
           m_RotationOrder: 4
       cycleCount: 1
-      repeatInterval: 0.0001
+      repeatInterval: 0.01
       probability: 1
   SizeModule:
     enabled: 1
