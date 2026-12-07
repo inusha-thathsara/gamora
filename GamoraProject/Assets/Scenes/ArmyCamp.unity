@@ -28840,7 +28840,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3a2f8d8ab69c5a2438640cb8d4e9758e, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Gamora.World.TowerEntranceGate
-  towerSceneName: 
+  towerSceneName: TowerSite
 --- !u!65 &1567168574
 BoxCollider:
   m_ObjectHideFlags: 0

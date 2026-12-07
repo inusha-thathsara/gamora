@@ -22,15 +22,31 @@ namespace Gamora.Inventory
 
         void Awake()
         {
+            foreach (var item in Resources.LoadAll<ItemData>("Items"))
+            {
+                if (item != null && !string.IsNullOrEmpty(item.id))
+                    _catalog[item.id] = item;
+            }
             foreach (var item in knownItems)
             {
                 if (item != null && !string.IsNullOrEmpty(item.id))
                     _catalog[item.id] = item;
             }
-            foreach (var id in startingItems)
+            if (Core.QuestState.HasSavedInventory)
             {
-                if (!string.IsNullOrEmpty(id))
-                    _counts[id] = GetCount(id) + 1;
+                foreach (var kv in Core.QuestState.SavedInventoryCounts)
+                {
+                    if (!string.IsNullOrEmpty(kv.Key) && kv.Value > 0)
+                        _counts[kv.Key] = kv.Value;
+                }
+            }
+            else
+            {
+                foreach (var id in startingItems)
+                {
+                    if (!string.IsNullOrEmpty(id))
+                        _counts[id] = GetCount(id) + 1;
+                }
             }
         }
 

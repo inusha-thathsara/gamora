@@ -6,6 +6,9 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
+    path: Assets/Scenes/MainMenu.unity
+    guid: 0cc625526038b0949b621b5c0eb2989b
+  - enabled: 1
     path: Assets/Scenes/Beach.unity
     guid: 643128325a43c3a4b910677f9d078a67
   - enabled: 1
@@ -14,5 +17,8 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/ArmyCamp.unity
     guid: 1181b23d37f74c3469c5dab6d41f86a5
+  - enabled: 1
+    path: Assets/Scenes/TowerSite.unity
+    guid: 5b052c98e543d2b4ebfe008ea29d35a6
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
