@@ -41,7 +41,7 @@ namespace Gamora.Madusha
 
         void Update()
         {
-            if (_lastInv == null) _lastInv = FindFirstObjectByType<Inventory.Inventory>();
+            if (_lastInv == null) _lastInv = FindAnyObjectByType<Inventory.Inventory>();
         }
 
         public void Interact(GameObject interactor)

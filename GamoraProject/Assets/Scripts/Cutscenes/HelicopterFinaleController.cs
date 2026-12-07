@@ -27,7 +27,7 @@ namespace Gamora.Cutscenes
         [SerializeField] Light[] flareLights;
         [SerializeField] ParticleSystem[] flareParticles;
         [SerializeField] float extractionCountdown = 90f;
-        [SerializeField] bool allowKeyboardTestTrigger = true;
+        [SerializeField] bool allowKeyboardTestTrigger = false;
 
         public bool FinaleActive { get; private set; }
         public bool HelicopterLanded { get; private set; }

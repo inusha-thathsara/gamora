@@ -310,7 +310,7 @@ namespace Gamora.Editor
         private static Dictionary<GameObject, string> FindPackInstances()
         {
             var instances = new Dictionary<GameObject, string>();
-            foreach (var transform in Object.FindObjectsByType<Transform>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
+            foreach (var transform in Object.FindObjectsByType<Transform>(FindObjectsInactive.Exclude))
             {
                 var candidate = transform.gameObject;
                 if (!PrefabUtility.IsOutermostPrefabInstanceRoot(candidate))

@@ -150,7 +150,7 @@ namespace Gamora.Editor
             {
                 return Terrain.activeTerrain;
             }
-            var allTerrains = Object.FindObjectsByType<Terrain>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            var allTerrains = Object.FindObjectsByType<Terrain>(FindObjectsInactive.Include);
             return allTerrains.Length > 0 ? allTerrains[0] : null;
         }
 

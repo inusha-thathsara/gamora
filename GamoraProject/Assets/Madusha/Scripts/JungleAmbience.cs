@@ -12,7 +12,7 @@ namespace Gamora.Madusha
     public class JungleAmbience : MonoBehaviour
     {
         public static JungleAmbience I { get; private set; }
-        [Range(0f, 1f)] public float volume = 0.6f;
+        [Range(0f, 1f)] public float volume = 0.52f;
         public Transform player;
         public string caveColliderName = "CaveTunnel";
 
@@ -35,7 +35,7 @@ namespace Gamora.Madusha
 
         void Start()
         {
-            if (player == null) { var p = FindFirstObjectByType<Gamora.Player.PlayerStats>(); if (p) player = p.transform; }
+            if (player == null) { var p = FindAnyObjectByType<Gamora.Player.PlayerStats>(); if (p) player = p.transform; }
             StartCoroutine(RandomSounds());
         }
 

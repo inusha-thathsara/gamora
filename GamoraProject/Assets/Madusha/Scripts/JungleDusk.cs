@@ -26,8 +26,8 @@ namespace Gamora.Madusha
 
         void Start()
         {
-            if (sun == null) foreach (var l in FindObjectsByType<Light>(FindObjectsSortMode.None)) if (l.type == LightType.Directional) { sun = l; break; }
-            if (player == null) { var p = FindFirstObjectByType<Gamora.Player.PlayerStats>(); if (p) player = p.transform; }
+            if (sun == null) foreach (var l in FindObjectsByType<Light>()) if (l.type == LightType.Directional) { sun = l; break; }
+            if (player == null) { var p = FindAnyObjectByType<Gamora.Player.PlayerStats>(); if (p) player = p.transform; }
             if (sun) { _sunI = sun.intensity; _sunC = sun.color; }
             _fogD = RenderSettings.fogDensity; _fogC = RenderSettings.fogColor; _ambI = RenderSettings.ambientIntensity;
             if (RenderSettings.skybox != null)
@@ -35,8 +35,8 @@ namespace Gamora.Madusha
                 _sky = new Material(RenderSettings.skybox); RenderSettings.skybox = _sky;   // runtime copy, the asset is untouched
                 if (_sky.HasProperty("_Exposure")) _skyExp = _sky.GetFloat("_Exposure");
             }
-            _vines = FindObjectsByType<VineSway>(FindObjectsSortMode.None);
-            _eyes = FindObjectsByType<GlowingEyes>(FindObjectsSortMode.None);
+            _vines = FindObjectsByType<VineSway>();
+            _eyes = FindObjectsByType<GlowingEyes>();
         }
 
         void Update()

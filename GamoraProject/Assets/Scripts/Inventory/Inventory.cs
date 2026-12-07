@@ -18,7 +18,11 @@ namespace Gamora.Inventory
         readonly Dictionary<string, ItemData> _catalog = new();
 
         public IReadOnlyDictionary<string, int> Items => _counts;
+        public IReadOnlyDictionary<string, ItemData> Catalog => _catalog;
         public event Action OnInventoryChanged;
+
+        public ItemData GetItemData(string itemId) =>
+            !string.IsNullOrEmpty(itemId) && _catalog.TryGetValue(itemId, out var d) ? d : null;
 
         void Awake()
         {

@@ -23,7 +23,7 @@ namespace Gamora.Madusha
 
         void Start()
         {
-            if (stats == null) stats = FindFirstObjectByType<PlayerStats>();
+            if (stats == null) stats = FindAnyObjectByType<PlayerStats>();
             if (stats == null) return;
             SetCheckpoint(stats.transform.position, stats.transform.rotation);
             stats.OnPlayerDied += OnDied;

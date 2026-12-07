@@ -36,7 +36,7 @@ namespace Gamora.Core
             _genSource.clip = CreateGeneratorClip();
 
             _sfxSource = gameObject.AddComponent<AudioSource>();
-            _sfxSource.volume = 0.6f;
+            _sfxSource.volume = 0.75f;
 
             _sparkClip = CreateSparkClip();
             _stepClip = CreateChimeClip(480f, 720f, 0.24f);

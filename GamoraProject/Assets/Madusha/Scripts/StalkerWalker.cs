@@ -23,8 +23,8 @@ namespace Gamora.Madusha
 
         void Start()
         {
-            _stats = FindFirstObjectByType<PlayerStats>(); if (_stats) _player = _stats.transform;
-            _dusk = FindFirstObjectByType<JungleDusk>(); _terrain = Terrain.activeTerrain;
+            _stats = FindAnyObjectByType<PlayerStats>(); if (_stats) _player = _stats.transform;
+            _dusk = FindAnyObjectByType<JungleDusk>(); _terrain = Terrain.activeTerrain;
             if (model == null && transform.childCount > 0) model = transform.GetChild(0);
             SetVisible(false);
             StartCoroutine(Loop());

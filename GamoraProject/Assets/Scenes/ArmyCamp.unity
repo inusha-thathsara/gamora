@@ -47080,7 +47080,7 @@ MonoBehaviour:
   - {fileID: 1709136937}
   - {fileID: 1289520219}
   extractionCountdown: 90
-  allowKeyboardTestTrigger: 1
+  allowKeyboardTestTrigger: 0
 --- !u!4 &1917633982
 Transform:
   m_ObjectHideFlags: 0

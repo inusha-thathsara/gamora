@@ -978,7 +978,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "WASD / Mouse  \u2014  Move & Look\nShift / Space  \u2014  Sprint / Jump\nE  \u2014  Interact / Loot / Cook / Repair\nF  \u2014  Toggle Torch\nR  \u2014  Toggle Military Radio\n1 / 2 / 3 / 4  \u2014  Quick Consumables\nEsc  \u2014  Pause Menu"
+  m_text: "WASD / Mouse  \u2014  Move & Look\nShift / Space  \u2014  Sprint / Jump\nE  \u2014  Interact / Loot / Cook / Repair\nF / R  \u2014  Toggle Torch / Military Radio\nTab / I  \u2014  Backpack & Key Items\n1 / 2 / 3 / 4  \u2014  Quick Consumables\nEsc  \u2014  Pause Menu"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
   m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}

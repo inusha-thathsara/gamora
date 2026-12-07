@@ -1,3 +1,4 @@
+using System.Text;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -6,7 +7,10 @@ using UnityEngine.InputSystem.UI;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 using Gamora.Core;
+using Gamora.Inventory;
 using Gamora.Player;
+using Gamora.World;
+using InvComponent = Gamora.Inventory.Inventory;
 
 namespace Gamora.UI
 {
@@ -16,10 +20,24 @@ namespace Gamora.UI
     /// </summary>
     public class GameFlowOverlay : MonoBehaviour
     {
+        static bool _sceneHookRegistered;
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
-        static void AutoAttachToGameplayScene()
+        static void RegisterSceneHook()
         {
-            if (SceneManager.GetActiveScene().name == "MainMenu") return;
+            if (!_sceneHookRegistered)
+            {
+                SceneManager.sceneLoaded += OnSceneLoaded;
+                _sceneHookRegistered = true;
+            }
+            TryAttachToScene(SceneManager.GetActiveScene());
+        }
+
+        static void OnSceneLoaded(Scene scene, LoadSceneMode mode) => TryAttachToScene(scene);
+
+        static void TryAttachToScene(Scene scene)
+        {
+            if (scene.name == "MainMenu") return;
             if (FindAnyObjectByType<PlayerStats>() == null) return;
             if (FindAnyObjectByType<GameFlowOverlay>() != null) return;
 
@@ -29,16 +47,33 @@ namespace Gamora.UI
 
         PlayerStats _stats;
         FirstPersonController _fpc;
+        InvComponent _inventory;
+        TowerRepairController _repairController;
         GameObject _pausePanel;
         GameObject _controlsPanel;
+        GameObject _backpackPanel;
+        TMP_Text _backpackQuestText;
+        TMP_Text _backpackItemsText;
         GameObject _deathPanel;
         bool _isPaused;
+        bool _backpackOpen;
         bool _hasCheckpointRespawn;
+
+        static readonly (string Id, string Label)[] QuestGearOrder =
+        {
+            ("torch", "Torch [F]"),
+            ("military_radio", "Military Radio [R]"),
+            ("fuse", "Tower Fuse"),
+            ("fuel", "Fuel Canister"),
+            ("power_cable", "Power Cable")
+        };
 
         void Awake()
         {
             _stats = FindAnyObjectByType<PlayerStats>();
             _fpc = FindAnyObjectByType<FirstPersonController>();
+            _inventory = FindAnyObjectByType<InvComponent>();
+            _repairController = FindAnyObjectByType<TowerRepairController>();
             // Skip death overlay if the scene has a custom checkpoint respawn (e.g. Madusha's Jungle DeathRespawn)
             foreach (var mb in FindObjectsByType<MonoBehaviour>(FindObjectsInactive.Include))
             {
@@ -63,6 +98,8 @@ namespace Gamora.UI
         {
             if (_stats != null && !_hasCheckpointRespawn)
                 _stats.OnPlayerDied += HandleDeath;
+            if (_inventory != null)
+                _inventory.OnInventoryChanged += RefreshBackpack;
         }
 
         void OnDisable()
@@ -70,17 +107,31 @@ namespace Gamora.UI
             Time.timeScale = 1f;
             if (_stats != null && !_hasCheckpointRespawn)
                 _stats.OnPlayerDied -= HandleDeath;
+            if (_inventory != null)
+                _inventory.OnInventoryChanged -= RefreshBackpack;
         }
 
         void Update()
         {
             if (_stats != null && _stats.IsDead) return;
-            if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
-                TogglePause(!_isPaused);
+            var kb = Keyboard.current;
+            if (kb == null) return;
+            if (_repairController != null && _repairController.IsTuningOpen) return;
+
+            if (kb.escapeKey.wasPressedThisFrame)
+            {
+                if (_backpackOpen) ToggleBackpack(false);
+                else TogglePause(!_isPaused);
+            }
+            else if (!_isPaused && (kb.tabKey.wasPressedThisFrame || kb.iKey.wasPressedThisFrame))
+            {
+                ToggleBackpack(!_backpackOpen);
+            }
         }
 
         public void TogglePause(bool pause)
         {
+            if (pause && _backpackOpen) SetBackpackVisible(false);
             _isPaused = pause;
             Time.timeScale = pause ? 0f : 1f;
             if (_fpc != null) _fpc.enabled = !pause;
@@ -90,9 +141,75 @@ namespace Gamora.UI
             if (!pause && _controlsPanel != null) _controlsPanel.SetActive(false);
         }
 
+        public void ToggleBackpack(bool open)
+        {
+            if (_isPaused) return;
+            SetBackpackVisible(open);
+            Time.timeScale = open ? 0f : 1f;
+            if (_fpc != null) _fpc.enabled = !open;
+            Cursor.lockState = open ? CursorLockMode.None : CursorLockMode.Locked;
+            Cursor.visible = open;
+        }
+
+        void SetBackpackVisible(bool open)
+        {
+            _backpackOpen = open;
+            if (open) RefreshBackpack();
+            if (_backpackPanel != null) _backpackPanel.SetActive(open);
+        }
+
+        void RefreshBackpack()
+        {
+            if (_backpackQuestText == null || _backpackItemsText == null) return;
+
+            var questSb = new StringBuilder();
+            foreach (var (id, label) in QuestGearOrder)
+            {
+                bool has = (_inventory != null && _inventory.Has(id)) || id switch
+                {
+                    "torch" => QuestState.HasTorch,
+                    "military_radio" => QuestState.HasRadio,
+                    "fuse" => QuestState.HasFuse,
+                    "fuel" => QuestState.HasFuel,
+                    "power_cable" => QuestState.HasPowerCable,
+                    _ => false
+                };
+                string badge = has ? "<color=#7AD68B>COLLECTED</color>" : "<color=#8E9BAE>MISSING</color>";
+                questSb.AppendLine($"• {label,-22} {badge}");
+            }
+            _backpackQuestText.text = questSb.ToString().TrimEnd();
+
+            var itemsSb = new StringBuilder();
+            if (_inventory != null)
+            {
+                foreach (var kv in _inventory.Items)
+                {
+                    if (kv.Value <= 0) continue;
+                    var data = _inventory.GetItemData(kv.Key);
+                    if (data != null && (data.category == ItemCategory.Tool || data.category == ItemCategory.Quest))
+                        continue;
+
+                    string display = data != null && !string.IsNullOrEmpty(data.displayName) ? data.displayName : kv.Key;
+                    string hint = kv.Key switch
+                    {
+                        "bandage" => " [1]",
+                        "med_pack" => " [2]",
+                        "energy_drink" => " [3]",
+                        "island_feast" => " [4]",
+                        _ => string.Empty
+                    };
+                    itemsSb.AppendLine($"• {display}{hint}  ×{kv.Value}");
+                }
+            }
+            _backpackItemsText.text = itemsSb.Length > 0
+                ? itemsSb.ToString().TrimEnd()
+                : "No consumables or foraging ingredients carried yet.";
+        }
+
         void HandleDeath()
         {
             Time.timeScale = 1f;
+            if (_backpackOpen) SetBackpackVisible(false);
             if (_isPaused) TogglePause(false);
             if (_fpc != null) _fpc.enabled = false;
             Cursor.lockState = CursorLockMode.None;
@@ -142,19 +259,29 @@ namespace Gamora.UI
             _pausePanel.SetActive(false);
 
             // Controls Modal
-            _controlsPanel = CreatePanel(canvasGo.transform, "ControlsPanel", new Vector2(560f, 420f), GamoraPalette.HudPanel);
-            CreateText(_controlsPanel.transform, "CONTROLS", new Vector2(0f, 160f), new Vector2(460f, 46f), 28, GamoraPalette.AccentAmber, true);
+            _controlsPanel = CreatePanel(canvasGo.transform, "ControlsPanel", new Vector2(560f, 440f), GamoraPalette.HudPanel);
+            CreateText(_controlsPanel.transform, "CONTROLS", new Vector2(0f, 170f), new Vector2(460f, 46f), 28, GamoraPalette.AccentAmber, true);
             CreateText(_controlsPanel.transform,
                 "WASD / Mouse  —  Move & Look\n" +
                 "Shift / Space  —  Sprint / Jump\n" +
                 "E  —  Interact / Loot / Cook / Repair\n" +
-                "F  —  Toggle Torch\n" +
-                "R  —  Toggle Military Radio\n" +
+                "F / R  —  Toggle Torch / Military Radio\n" +
+                "Tab / I  —  Backpack & Key Items\n" +
                 "1 / 2 / 3 / 4  —  Bandage / Med Pack / Energy Drink / Feast\n" +
                 "Esc  —  Pause Menu",
-                new Vector2(0f, 10f), new Vector2(490f, 230f), 19, GamoraPalette.HudText, false);
-            CreateButton(_controlsPanel.transform, "BACK", new Vector2(0f, -148f), new Vector2(200f, 44f), GamoraPalette.HudBarBg, () => _controlsPanel.SetActive(false));
+                new Vector2(0f, 10f), new Vector2(500f, 250f), 18, GamoraPalette.HudText, false);
+            CreateButton(_controlsPanel.transform, "BACK", new Vector2(0f, -158f), new Vector2(200f, 44f), GamoraPalette.HudBarBg, () => _controlsPanel.SetActive(false));
             _controlsPanel.SetActive(false);
+
+            // Backpack / Inventory Overview Modal ([Tab] / [I])
+            _backpackPanel = CreatePanel(canvasGo.transform, "BackpackPanel", new Vector2(640f, 480f), GamoraPalette.HudPanel);
+            CreateText(_backpackPanel.transform, "BACKPACK & KEY ITEMS", new Vector2(0f, 198f), new Vector2(560f, 44f), 28, GamoraPalette.AccentAmber, true);
+            CreateText(_backpackPanel.transform, "QUEST GEAR & TOOLS", new Vector2(-145f, 146f), new Vector2(270f, 28f), 16, GamoraPalette.AccentAmber, true);
+            CreateText(_backpackPanel.transform, "SUPPLIES & INGREDIENTS", new Vector2(145f, 146f), new Vector2(270f, 28f), 16, GamoraPalette.AccentAmber, true);
+            _backpackQuestText = CreateLeftText(_backpackPanel.transform, "BackpackQuestList", new Vector2(-145f, -8f), new Vector2(270f, 260f), 17, GamoraPalette.HudText);
+            _backpackItemsText = CreateLeftText(_backpackPanel.transform, "BackpackSupplyList", new Vector2(145f, -8f), new Vector2(270f, 260f), 17, GamoraPalette.HudText);
+            CreateButton(_backpackPanel.transform, "CLOSE [TAB / I]", new Vector2(0f, -190f), new Vector2(240f, 44f), GamoraPalette.HudBarBg, () => ToggleBackpack(false));
+            _backpackPanel.SetActive(false);
 
             // Death / Game Over Panel
             _deathPanel = CreatePanel(canvasGo.transform, "DeathPanel", new Vector2(540f, 280f), GamoraPalette.HudPanel);
@@ -187,6 +314,19 @@ namespace Gamora.UI
             tmp.text = text; tmp.fontSize = fontSize; tmp.color = col;
             tmp.alignment = TextAlignmentOptions.Center;
             if (bold) tmp.fontStyle = FontStyles.Bold;
+        }
+
+        static TMP_Text CreateLeftText(Transform parent, string name, Vector2 pos, Vector2 size, float fontSize, Color col)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            var rt = go.AddComponent<RectTransform>();
+            rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f);
+            rt.anchoredPosition = pos; rt.sizeDelta = size;
+            var tmp = go.AddComponent<TextMeshProUGUI>();
+            tmp.fontSize = fontSize; tmp.color = col;
+            tmp.alignment = TextAlignmentOptions.TopLeft;
+            return tmp;
         }
 
         static void CreateButton(Transform parent, string label, Vector2 pos, Vector2 size, Color bgCol, UnityEngine.Events.UnityAction onClick)
