@@ -15,6 +15,7 @@ namespace Gamora.Madusha
         Image _fade; Text _msg; Coroutine _msgRoutine;
         GameObject _note; Text _noteTitle, _noteBody;
         float _noteClosedAt = -10f;
+        int _noteOpenedFrame = -1;
         public bool NoteOpen => _note != null && _note.activeSelf;
         public bool NoteBlocksInteract => NoteOpen || Time.unscaledTime - _noteClosedAt < 0.3f;
 
@@ -78,6 +79,7 @@ namespace Gamora.Madusha
         public void ShowNote(string title, string body)
         {
             _noteTitle.text = title; _noteBody.text = body;
+            _noteOpenedFrame = Time.frameCount;
             _note.SetActive(true);
             Time.timeScale = 0f;
             JungleAmbience.I?.PlayPaper();
@@ -86,6 +88,7 @@ namespace Gamora.Madusha
         void Update()
         {
             if (!NoteOpen) return;
+            if (Time.frameCount <= _noteOpenedFrame) return;
             var kb = Keyboard.current;
             if (kb != null && Time.unscaledTime > 0 && (kb.eKey.wasPressedThisFrame || kb.escapeKey.wasPressedThisFrame))
             {
