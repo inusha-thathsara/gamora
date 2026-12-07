@@ -21,7 +21,7 @@ namespace Gamora.Madusha
 
         void Start()
         {
-            if (player == null) { var p = FindFirstObjectByType<Gamora.Player.PlayerStats>(); if (p) player = p.transform; }
+            if (player == null) { var p = FindAnyObjectByType<Gamora.Player.PlayerStats>(); if (p) player = p.transform; }
             if (glow) _baseIntensity = glow.intensity;
             StartCoroutine(Blink());
         }

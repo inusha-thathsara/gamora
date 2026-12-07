@@ -14,7 +14,7 @@ namespace Gamora.Madusha
         bool _turning;
         Renderer[] _glyphs;
 
-        public string PromptText => owner != null && owner.Solved ? "" : "Turn the dial";
+        public string PromptText => owner == null || owner.Solved ? "" : !owner.Powered ? owner.UnpoweredPrompt : "Turn the dial";
 
         void Awake()
         {
@@ -26,6 +26,7 @@ namespace Gamora.Madusha
         public void Interact(GameObject interactor)
         {
             if (_turning || owner == null || owner.Solved) return;
+            if (!owner.Powered) { owner.TryInsertShards(interactor); return; }
             StartCoroutine(Turn());
         }
 

@@ -31,6 +31,8 @@ namespace Gamora.Editor
             root.AddComponent<JungleObjectives>();
             root.AddComponent<DeathRespawn>();
             var dusk = root.AddComponent<JungleDusk>();
+            var rain = root.AddComponent<JungleRain>();          // starts midway as it gets dark, storm after the fuse
+            rain.dusk = dusk; rain.dropMaterial = MadushaEditorUtil.ParticleMaterial();
             var terrain = JungleTerrainGenerator.FindTargetTerrain();
             var ent = GameObject.Find("CaveEntrance");
             if (terrain != null)
@@ -101,10 +103,9 @@ namespace Gamora.Editor
                     e.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                     eyes[k] = e.transform;
                 }
-                var lg = new GameObject("Glow"); lg.transform.SetParent(pair.transform, false); lg.transform.localPosition = new Vector3(0, 0, 0.2f);
-                var l = lg.AddComponent<Light>(); l.type = LightType.Point; l.color = new Color(1f, 0.15f, 0.05f); l.range = 3.5f; l.intensity = 1.5f; l.shadows = LightShadows.None;
+                // no real light: the unlit HDR eyes glow on their own (much cheaper with 12 pairs)
                 var ge = pair.AddComponent<GlowingEyes>();
-                ge.eyes = eyes; ge.glow = l; ge.otherSpots = spots.ToArray();
+                ge.eyes = eyes; ge.glow = null; ge.otherSpots = spots.ToArray();
             }
         }
 

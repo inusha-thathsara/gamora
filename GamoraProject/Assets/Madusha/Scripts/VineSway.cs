@@ -32,6 +32,9 @@ namespace Gamora.Madusha
         Vector3[] _base, _work;
         float[] _w;
         float _phase, _current = 1f;
+        Renderer _r; Bounds _bounds; int _salt;
+        [Tooltip("Vines further away than this don't animate (saves CPU).")]
+        public float maxDistance = 45f;
 
         void Start()
         {
@@ -47,11 +50,18 @@ namespace Gamora.Madusha
             if (uv2.Count == 0)
                 Debug.LogWarning($"{name}: no UV2 sway data found. Is this a *_Vines model?", this);
             _phase = Random.Range(0f, 100f);
+            _r = GetComponent<Renderer>(); _salt = Random.Range(0, 2);
+            _bounds = _mesh.bounds; _bounds.Expand(strength * nightMultiplier * 2.5f);
+            _mesh.bounds = _bounds;
         }
 
         void Update()
         {
             if (_mesh == null) return;
+            if (_r != null && !_r.isVisible) return;                                   // off screen: no work
+            var cam = Camera.main;
+            if (cam != null && (cam.transform.position - transform.position).sqrMagnitude > maxDistance * maxDistance) return;
+            if (((Time.frameCount + _salt) & 1) == 1) return;               // every 2nd frame is plenty
             float target = isNight ? nightMultiplier : 1f;
             _current = Mathf.MoveTowards(_current, target, blendSpeed * Time.deltaTime);
             float t = Time.time * speed + _phase;
@@ -71,7 +81,7 @@ namespace Gamora.Madusha
                 _work[i] = p;
             }
             _mesh.vertices = _work;
-            _mesh.RecalculateBounds();
+            _mesh.bounds = _bounds;
         }
     }
 }

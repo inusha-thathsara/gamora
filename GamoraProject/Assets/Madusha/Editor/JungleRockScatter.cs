@@ -158,7 +158,7 @@ namespace Gamora.Editor
         private static List<GameObject> FindRockInstances()
         {
             var rocks = new List<GameObject>();
-            foreach (var transform in Object.FindObjectsByType<Transform>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
+            foreach (var transform in Object.FindObjectsByType<Transform>(FindObjectsInactive.Exclude))
             {
                 var candidate = transform.gameObject;
                 if (!PrefabUtility.IsOutermostPrefabInstanceRoot(candidate))

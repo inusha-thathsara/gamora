@@ -23,12 +23,7 @@ namespace Gamora.Madusha
         {
             LitCount = 0; foreach (var x in crystals) if (x != null && x.IsLit) LitCount++;
             JungleObjectives.I?.OnCrystalLit(LitCount, Total);
-            if (LitCount >= Total && !IsOpen)
-            {
-                if (symbolLock != null) symbolLock.Power();
-                else OpenDoor();
-            }
-            else MadushaScreenFX.I.Message($"The crystal hums... ({LitCount}/{Total})", 2f);
+            if (symbolLock == null && LitCount >= Total && !IsOpen) OpenDoor();   // with a lock, the shards are placed in it instead
         }
 
         public void OpenDoor() { if (!IsOpen) StartCoroutine(Open()); }
