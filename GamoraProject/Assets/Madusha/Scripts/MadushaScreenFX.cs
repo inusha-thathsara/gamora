@@ -1,4 +1,5 @@
 using System.Collections;
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.InputSystem;
@@ -7,22 +8,22 @@ namespace Gamora.Madusha
 {
     /// <summary>
     /// Self-contained screen overlay (creates its own canvas, no setup needed):
-    /// fade, message toast, hurt flash, the paper note reader (with symbol pictures),
-    /// the [J] journal of read notes, and a hint panel at the top of the screen.
+    /// fade, cinematic letterbox bars, message toast, hurt / lightning flash, the paper note reader (with symbol pictures),
+    /// the [J] journal of read notes, and a hint panel at the top of the screen. Styled with MadushaUI.
     /// </summary>
     public class MadushaScreenFX : MonoBehaviour
     {
         static MadushaScreenFX _inst;
-        Image _fade; Text _msg; Coroutine _msgRoutine;
-        GameObject _note; Text _noteTitle, _noteBody, _noteFooter; RectTransform _noteBodyRT, _symRow;
-        Image[] _symImg = new Image[6]; Text[] _symLbl = new Text[6];
-        GameObject _hint; Text _hintText; RectTransform _hintTextRT;
-        GameObject[] _hintRow = new GameObject[2]; Image[,] _hintImg = new Image[2, 4]; Text[] _hintRowLbl = new Text[2];
+        Image _fade; RectTransform _barTop, _barBottom; Coroutine _barsRoutine;
+        CanvasGroup _toast; TextMeshProUGUI _msg; Coroutine _msgRoutine;
+        GameObject _note; TextMeshProUGUI _noteTitle, _noteBody, _noteFooter; RectTransform _noteBodyRT, _symRow;
+        Image[] _symImg = new Image[6]; TextMeshProUGUI[] _symLbl = new TextMeshProUGUI[6];
+        GameObject _hint; TextMeshProUGUI _hintText; RectTransform _hintTextRT;
+        GameObject[] _hintRow = new GameObject[2]; Image[,] _hintImg = new Image[2, 4]; TextMeshProUGUI[] _hintRowLbl = new TextMeshProUGUI[2];
         float _noteClosedAt = -10f;
         int _noteOpenedFrame = -1;
         bool _journal; int _journalIndex;
 
-        static readonly Color Ink = new Color(0.16f, 0.1f, 0.06f);
         public static bool Exists => _inst != null;
         public bool NoteOpen => _note != null && _note.activeSelf;
         public bool NoteBlocksInteract => NoteOpen || Time.unscaledTime - _noteClosedAt < 0.3f;
@@ -41,96 +42,74 @@ namespace Gamora.Madusha
 
         void Build()
         {
-            var canvas = gameObject.AddComponent<Canvas>();
-            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            canvas.sortingOrder = 500;
-            var scaler = gameObject.AddComponent<CanvasScaler>();
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize; scaler.referenceResolution = new Vector2(1920, 1080);
+            var canvas = MadushaUI.MakeCanvas(transform, "Canvas", 500).transform;
 
-            var f = Panel(transform, "Fade", Vector2.zero, Vector2.one, new Color(0, 0, 0, 0));
-            _fade = f.GetComponent<Image>();
+            // ---- fade ----
+            var f = new GameObject("Fade", typeof(RectTransform), typeof(Image)); f.transform.SetParent(canvas, false);
+            MadushaUI.Rect(f, Vector2.zero, Vector2.one);
+            _fade = f.GetComponent<Image>(); _fade.color = new Color(0, 0, 0, 0); _fade.raycastTarget = false;
+
+            // ---- cinematic letterbox bars ----
+            _barTop = MadushaUI.Line(canvas, new Vector2(0f, 1f), new Vector2(1f, 1f), Color.black).rectTransform;
+            _barBottom = MadushaUI.Line(canvas, new Vector2(0f, 0f), new Vector2(1f, 0f), Color.black).rectTransform;
 
             // ---- hint panel (top centre) ----
-            _hint = Panel(transform, "Hint", new Vector2(0.24f, 0.72f), new Vector2(0.76f, 0.93f), new Color(0.02f, 0.03f, 0.04f, 0.72f));
-            _hintText = MakeText(_hint.transform, new Vector2(0.03f, 0.6f), new Vector2(0.97f, 0.97f), 22, FontStyle.Bold);
-            _hintText.color = new Color(1f, 0.93f, 0.75f); _hintTextRT = (RectTransform)_hintText.transform;
+            _hint = MadushaUI.Panel(canvas, "Hint", new Vector2(0.27f, 0.74f), new Vector2(0.73f, 0.92f), MadushaUI.PanelDark).gameObject;
+            _hintText = MadushaUI.Text(_hint.transform, new Vector2(0.04f, 0.6f), new Vector2(0.96f, 0.95f), 22, MadushaUI.Cream, FontStyles.Bold);
+            _hintTextRT = _hintText.rectTransform;
             for (int r = 0; r < 2; r++)
             {
                 var row = new GameObject("Row" + r, typeof(RectTransform)); row.transform.SetParent(_hint.transform, false);
-                var rr = (RectTransform)row.transform;
-                rr.anchorMin = new Vector2(0.03f, r == 0 ? 0.31f : 0.03f); rr.anchorMax = new Vector2(0.97f, r == 0 ? 0.59f : 0.3f); rr.offsetMin = rr.offsetMax = Vector2.zero;
-                _hintRowLbl[r] = MakeText(row.transform, new Vector2(0f, 0f), new Vector2(0.26f, 1f), 17, FontStyle.Bold);
-                _hintRowLbl[r].alignment = TextAnchor.MiddleRight; _hintRowLbl[r].color = new Color(0.85f, 0.85f, 0.85f);
-                for (int i = 0; i < 4; i++)
-                {
-                    var im = Icon(row.transform, new Vector2(0.3f + i * 0.17f, 0.04f), new Vector2(0.3f + i * 0.17f + 0.14f, 0.96f));
-                    _hintImg[r, i] = im;
-                }
+                MadushaUI.Rect(row, new Vector2(0.03f, r == 0 ? 0.31f : 0.04f), new Vector2(0.97f, r == 0 ? 0.59f : 0.3f));
+                _hintRowLbl[r] = MadushaUI.Text(row.transform, new Vector2(0f, 0f), new Vector2(0.27f, 1f), 17, MadushaUI.Muted, FontStyles.Bold | FontStyles.SmallCaps, TextAlignmentOptions.Right);
+                for (int i = 0; i < 4; i++) _hintImg[r, i] = Icon(row.transform, new Vector2(0.3f + i * 0.17f, 0.04f), new Vector2(0.3f + i * 0.17f + 0.14f, 0.96f));
                 _hintRow[r] = row;
             }
             _hint.SetActive(false);
 
-            // ---- message toast ----
-            var m = new GameObject("Message", typeof(RectTransform), typeof(Text));
-            m.transform.SetParent(transform, false);
-            var mt = (RectTransform)m.transform; mt.anchorMin = new Vector2(0.1f, 0.18f); mt.anchorMax = new Vector2(0.9f, 0.28f); mt.offsetMin = mt.offsetMax = Vector2.zero;
-            _msg = m.GetComponent<Text>();
-            _msg.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            _msg.fontSize = 30; _msg.alignment = TextAnchor.MiddleCenter; _msg.color = new Color(1f, 0.92f, 0.75f, 0f);
-            _msg.raycastTarget = false;
-            var sh = m.AddComponent<Shadow>(); sh.effectColor = new Color(0, 0, 0, 0.8f); sh.effectDistance = new Vector2(2, -2);
+            // ---- message toast (soft band, bottom) ----
+            var tg = new GameObject("Toast", typeof(RectTransform), typeof(CanvasGroup)); tg.transform.SetParent(canvas, false);
+            MadushaUI.Rect(tg, new Vector2(0.15f, 0.17f), new Vector2(0.85f, 0.25f));
+            _toast = tg.GetComponent<CanvasGroup>(); _toast.alpha = 0f; _toast.blocksRaycasts = false;
+            MadushaUI.Band(tg.transform, new Vector2(0.05f, -0.15f), new Vector2(0.95f, 1.15f), new Color(0f, 0f, 0f, 0.62f));
+            MadushaUI.Line(tg.transform, new Vector2(0.3f, 1.02f), new Vector2(0.7f, 1.04f), new Color(MadushaUI.Gold.r, MadushaUI.Gold.g, MadushaUI.Gold.b, 0.5f));
+            _msg = MadushaUI.Text(tg.transform, new Vector2(0.06f, 0f), new Vector2(0.94f, 1f), 29, MadushaUI.Cream);
 
             // ---- note / journal (old paper) ----
-            _note = Panel(transform, "Note", new Vector2(0.27f, 0.08f), new Vector2(0.73f, 0.92f), new Color(0.86f, 0.8f, 0.64f, 0.98f));
-            _noteTitle = MakeText(_note.transform, new Vector2(0.06f, 0.88f), new Vector2(0.94f, 0.97f), 32, FontStyle.Bold);
-            _noteTitle.color = Ink;
-            _noteBody = MakeText(_note.transform, new Vector2(0.07f, 0.12f), new Vector2(0.93f, 0.86f), 24, FontStyle.Normal);
-            _noteBody.alignment = TextAnchor.UpperLeft; _noteBody.color = Ink;
-            _noteBody.verticalOverflow = VerticalWrapMode.Truncate;
-            _noteBody.resizeTextForBestFit = true; _noteBody.resizeTextMinSize = 14; _noteBody.resizeTextMaxSize = 24;
-            _noteBody.lineSpacing = 1.05f;
-            _noteBodyRT = (RectTransform)_noteBody.transform;
+            var paper = MadushaUI.Panel(canvas, "Note", new Vector2(0.28f, 0.07f), new Vector2(0.72f, 0.93f), new Color(0.88f, 0.82f, 0.66f, 0.98f), edge: false);
+            _note = paper.gameObject;
+            var border = MadushaUI.Panel(_note.transform, "Border", new Vector2(0.02f, 0.015f), new Vector2(0.98f, 0.985f), new Color(0f, 0f, 0f, 0f), edge: true);
+            border.transform.GetChild(0).GetComponent<Image>().color = new Color(0.45f, 0.32f, 0.18f, 0.6f);
+            _noteTitle = MadushaUI.Text(_note.transform, new Vector2(0.07f, 0.875f), new Vector2(0.93f, 0.965f), 36, MadushaUI.Ink, FontStyles.Bold, shadow: false);
+            MadushaUI.Line(_note.transform, new Vector2(0.2f, 0.868f), new Vector2(0.8f, 0.871f), new Color(0.45f, 0.32f, 0.18f, 0.7f));
+            _noteBody = MadushaUI.Text(_note.transform, new Vector2(0.08f, 0.12f), new Vector2(0.92f, 0.85f), 26, MadushaUI.Ink, FontStyles.Italic, TextAlignmentOptions.TopLeft, shadow: false);
+            _noteBody.enableAutoSizing = true; _noteBody.fontSizeMin = 16; _noteBody.fontSizeMax = 27; _noteBody.lineSpacing = 6f;
+            _noteBodyRT = _noteBody.rectTransform;
             var row2 = new GameObject("Symbols", typeof(RectTransform)); row2.transform.SetParent(_note.transform, false);
-            _symRow = (RectTransform)row2.transform; _symRow.anchorMin = new Vector2(0.04f, 0.1f); _symRow.anchorMax = new Vector2(0.96f, 0.34f); _symRow.offsetMin = _symRow.offsetMax = Vector2.zero;
+            _symRow = MadushaUI.Rect(row2, new Vector2(0.05f, 0.11f), new Vector2(0.95f, 0.34f));
             for (int i = 0; i < _symImg.Length; i++)
             {
-                _symImg[i] = Icon(_symRow, Vector2.zero, Vector2.one);
-                _symImg[i].color = Ink;
-                _symLbl[i] = MakeText(_symRow, Vector2.zero, Vector2.one, 18, FontStyle.Bold);
-                _symLbl[i].color = Ink;
+                _symImg[i] = Icon(_symRow, Vector2.zero, Vector2.one); _symImg[i].color = MadushaUI.Ink;
+                _symLbl[i] = MadushaUI.Text(_symRow, Vector2.zero, Vector2.one, 18, MadushaUI.Ink, FontStyles.Bold, shadow: false);
             }
-            _noteFooter = MakeText(_note.transform, new Vector2(0.04f, 0.01f), new Vector2(0.96f, 0.095f), 16, FontStyle.Normal);
-            _noteFooter.color = new Color(0.3f, 0.22f, 0.15f, 0.9f);
+            _noteFooter = MadushaUI.Text(_note.transform, new Vector2(0.05f, 0.02f), new Vector2(0.95f, 0.1f), 17, new Color(0.35f, 0.25f, 0.15f), FontStyles.Normal, shadow: false);
             _note.SetActive(false);
-        }
-
-        static GameObject Panel(Transform parent, string name, Vector2 min, Vector2 max, Color c)
-        {
-            var g = new GameObject(name, typeof(RectTransform), typeof(Image));
-            g.transform.SetParent(parent, false);
-            var r = (RectTransform)g.transform; r.anchorMin = min; r.anchorMax = max; r.offsetMin = r.offsetMax = Vector2.zero;
-            var im = g.GetComponent<Image>(); im.color = c; im.raycastTarget = false;
-            return g;
         }
 
         static Image Icon(Transform parent, Vector2 min, Vector2 max)
         {
             var g = new GameObject("Icon", typeof(RectTransform), typeof(Image));
             g.transform.SetParent(parent, false);
-            var r = (RectTransform)g.transform; r.anchorMin = min; r.anchorMax = max; r.offsetMin = r.offsetMax = Vector2.zero;
+            MadushaUI.Rect(g, min, max);
             var im = g.GetComponent<Image>(); im.preserveAspect = true; im.raycastTarget = false;
             return im;
         }
 
-        public static Text MakeText(Transform parent, Vector2 min, Vector2 max, int size, FontStyle style)
+        /// <summary>Kept for older callers: makes a styled text element.</summary>
+        public static TextMeshProUGUI MakeText(Transform parent, Vector2 min, Vector2 max, int size, FontStyle style)
         {
-            var g = new GameObject("Text", typeof(RectTransform), typeof(Text));
-            g.transform.SetParent(parent, false);
-            var r = (RectTransform)g.transform; r.anchorMin = min; r.anchorMax = max; r.offsetMin = r.offsetMax = Vector2.zero;
-            var t = g.GetComponent<Text>(); t.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            t.fontSize = size; t.fontStyle = style; t.color = new Color(0.18f, 0.12f, 0.08f); t.alignment = TextAnchor.MiddleCenter;
-            t.horizontalOverflow = HorizontalWrapMode.Wrap; t.verticalOverflow = VerticalWrapMode.Overflow; t.raycastTarget = false;
-            return t;
+            var fs = style == FontStyle.Bold ? FontStyles.Bold : style == FontStyle.Italic ? FontStyles.Italic : style == FontStyle.BoldAndItalic ? FontStyles.Bold | FontStyles.Italic : FontStyles.Normal;
+            return MadushaUI.Text(parent, min, max, size, MadushaUI.Cream, fs);
         }
 
         // ================= notes =================
@@ -140,7 +119,7 @@ namespace Gamora.Madusha
         {
             _journal = false;
             Fill(title, body, symbols);
-            _noteFooter.text = (string.IsNullOrEmpty(extraFooter) ? "" : extraFooter + "\n") + "[E]  close";
+            _noteFooter.text = MadushaUI.Keys((string.IsNullOrEmpty(extraFooter) ? "" : extraFooter + "\n") + "[E]  close", "#7A2E12");
             Open();
         }
 
@@ -158,7 +137,7 @@ namespace Gamora.Madusha
         {
             var e = MadushaJournal.Notes[_journalIndex];
             Fill(e.title, e.body, e.symbols);
-            _noteFooter.text = $"JOURNAL   page {_journalIndex + 1} / {MadushaJournal.Count}\n[A] / [<-]  previous      [D] / [->]  next      [J]  close";
+            _noteFooter.text = MadushaUI.Keys($"<b>JOURNAL</b>   page {_journalIndex + 1} / {MadushaJournal.Count}\n[A] previous      [D] next      [J] close", "#7A2E12");
         }
 
         void Fill(string title, string body, string[] symbols)
@@ -166,21 +145,19 @@ namespace Gamora.Madusha
             _noteTitle.text = title; _noteBody.text = body;
             int n = symbols == null ? 0 : Mathf.Min(symbols.Length, _symImg.Length);
             _symRow.gameObject.SetActive(n > 0);
-            _noteBodyRT.anchorMin = new Vector2(0.07f, n > 0 ? 0.36f : 0.12f);
+            _noteBodyRT.anchorMin = new Vector2(0.08f, n > 0 ? 0.36f : 0.12f);
             for (int i = 0; i < _symImg.Length; i++)
             {
                 bool on = i < n;
                 _symImg[i].gameObject.SetActive(on); _symLbl[i].gameObject.SetActive(on);
                 if (!on) continue;
                 float w = 1f / n, x0 = i * w + w * 0.1f, x1 = (i + 1) * w - w * 0.1f;
-                SetAnchors(_symImg[i].rectTransform, new Vector2(x0, 0.3f), new Vector2(x1, 1f));
-                SetAnchors(_symLbl[i].rectTransform, new Vector2(i * w, 0f), new Vector2((i + 1) * w, 0.28f));
+                MadushaUI.Rect(_symImg[i].gameObject, new Vector2(x0, 0.3f), new Vector2(x1, 1f));
+                MadushaUI.Rect(_symLbl[i].gameObject, new Vector2(i * w, 0f), new Vector2((i + 1) * w, 0.28f));
                 _symImg[i].sprite = SymbolIcons.Get(symbols[i]);
                 _symLbl[i].text = $"{i + 1}. {SymbolIcons.Label(symbols[i])}";
             }
         }
-
-        static void SetAnchors(RectTransform r, Vector2 min, Vector2 max) { r.anchorMin = min; r.anchorMax = max; r.offsetMin = r.offsetMax = Vector2.zero; }
 
         void Open()
         {
@@ -204,8 +181,8 @@ namespace Gamora.Madusha
             if (kb == null) return;
             if (NoteOpen)
             {
-                if (Time.frameCount <= _noteOpenedFrame) return;
-                bool close = kb.eKey.wasPressedThisFrame || kb.escapeKey.wasPressedThisFrame || (_journal && kb.jKey.wasPressedThisFrame);
+                if (Time.frameCount <= _noteOpenedFrame) return;      // don't close on the same [E] press that opened it
+                bool close = kb.eKey.wasPressedThisFrame || (_journal && kb.jKey.wasPressedThisFrame);
                 if (close) { Close(); return; }
                 if (_journal)
                 {
@@ -223,15 +200,13 @@ namespace Gamora.Madusha
         }
 
         // ================= hint panel =================
-        /// <summary>Shows a hint at the top of the screen. Rows of symbols are optional.
-        /// codeRow = what it should be, nowRow = what it is now (nowOk tints each green/red).</summary>
         public void SetHint(string text, string codeLabel = null, string[] codeRow = null, string nowLabel = null, string[] nowRow = null, bool[] nowOk = null)
         {
             if (!_hint.activeSelf) _hint.SetActive(true);
-            _hintText.text = text;
+            _hintText.text = MadushaUI.Keys(text);
             bool rows = codeRow != null || nowRow != null;
-            _hintTextRT.anchorMin = new Vector2(0.03f, rows ? 0.6f : 0.05f);
-            FillRow(0, codeLabel, codeRow, null, new Color(1f, 0.85f, 0.45f));
+            _hintTextRT.anchorMin = new Vector2(0.04f, rows ? 0.6f : 0.06f);
+            FillRow(0, codeLabel, codeRow, null, MadushaUI.Gold);
             FillRow(1, nowLabel, nowRow, nowOk, Color.white);
         }
 
@@ -253,7 +228,7 @@ namespace Gamora.Madusha
 
         public void ClearHint() { if (_hint != null && _hint.activeSelf) _hint.SetActive(false); }
 
-        // ================= toast / fades =================
+        // ================= toast / fades / letterbox =================
         public void Message(string text, float seconds = 2.5f)
         {
             if (_msgRoutine != null) StopCoroutine(_msgRoutine);
@@ -262,20 +237,51 @@ namespace Gamora.Madusha
 
         IEnumerator MessageRoutine(string text, float seconds)
         {
-            _msg.text = text;
-            for (float t = 0; t < 0.25f; t += Time.unscaledDeltaTime) { SetMsgAlpha(t / 0.25f); yield return null; }
-            SetMsgAlpha(1); yield return new WaitForSecondsRealtime(seconds);
-            for (float t = 0; t < 0.5f; t += Time.unscaledDeltaTime) { SetMsgAlpha(1 - t / 0.5f); yield return null; }
-            SetMsgAlpha(0);
+            _msg.text = MadushaUI.Keys(text);
+            _toast.transform.SetAsLastSibling();
+            if (NoteOpen) _note.transform.SetAsLastSibling();
+            for (float t = 0; t < 0.25f; t += Time.unscaledDeltaTime) { _toast.alpha = t / 0.25f; yield return null; }
+            _toast.alpha = 1f; yield return new WaitForSecondsRealtime(seconds);
+            for (float t = 0; t < 0.5f; t += Time.unscaledDeltaTime) { _toast.alpha = 1f - t / 0.5f; yield return null; }
+            _toast.alpha = 0f;
         }
-        void SetMsgAlpha(float a) { var c = _msg.color; c.a = a; _msg.color = c; }
 
+        int _fadeToken;
+        /// <summary>Fades the full-screen layer. A newer fade always takes over from an older one (so a flash can never get stuck on screen).</summary>
         public IEnumerator FadeTo(float alpha, float seconds, Color? color = null)
         {
+            int token = ++_fadeToken;
             var c = color ?? Color.black; float start = _fade.color.a;
             for (float t = 0; t < seconds; t += Time.unscaledDeltaTime)
-            { c.a = Mathf.Lerp(start, alpha, t / seconds); _fade.color = c; yield return null; }
+            {
+                if (token != _fadeToken) yield break;
+                c.a = Mathf.Lerp(start, alpha, t / seconds); _fade.color = c; yield return null;
+            }
+            if (token != _fadeToken) yield break;
             c.a = alpha; _fade.color = c;
+        }
+
+        /// <summary>True while the screen is faded to black (cutscene cuts).</summary>
+        public bool IsBlack => _fade != null && _fade.color.a > 0.5f && _fade.color.r < 0.2f;
+
+        /// <summary>Cinematic black bars top and bottom (on = slide in, off = slide out).</summary>
+        public void Letterbox(bool on, float seconds = 0.8f)
+        {
+            if (_barsRoutine != null) StopCoroutine(_barsRoutine);
+            _barsRoutine = StartCoroutine(Bars(on ? 0.11f : 0f, seconds));
+        }
+
+        IEnumerator Bars(float target, float seconds)
+        {
+            float start = _barTop.anchorMin.y < 1f ? 1f - _barTop.anchorMin.y : 0f;
+            for (float t = 0; t < seconds; t += Time.unscaledDeltaTime) { SetBars(Mathf.Lerp(start, target, Mathf.SmoothStep(0f, 1f, t / seconds))); yield return null; }
+            SetBars(target);
+        }
+
+        void SetBars(float h)
+        {
+            _barTop.anchorMin = new Vector2(0f, 1f - h); _barTop.anchorMax = Vector2.one; _barTop.offsetMin = _barTop.offsetMax = Vector2.zero;
+            _barBottom.anchorMin = Vector2.zero; _barBottom.anchorMax = new Vector2(1f, h); _barBottom.offsetMin = _barBottom.offsetMax = Vector2.zero;
         }
 
         /// <summary>Quick red flash when the player gets hurt.</summary>
@@ -288,7 +294,7 @@ namespace Gamora.Madusha
         }
 
         /// <summary>Short bright flash (lightning).</summary>
-        public void WhiteFlash(float strength = 0.35f) => StartCoroutine(WFlash(strength));
+        public void WhiteFlash(float strength = 0.35f) { if (!IsBlack) StartCoroutine(WFlash(strength)); }
         IEnumerator WFlash(float s)
         {
             var c = new Color(0.85f, 0.9f, 1f);

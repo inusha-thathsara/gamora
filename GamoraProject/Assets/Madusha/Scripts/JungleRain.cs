@@ -17,6 +17,9 @@ namespace Gamora.Madusha
         public int maxDropsPerSecond = 1800;
         public float area = 34f;
         public float Intensity { get; private set; }
+        [Tooltip(">= 0 forces this rain strength (used by cutscenes). -1 = follow the dusk.")]
+        public float forceIntensity = -1f;
+        [Tooltip("Show the 'it's starting to rain' message.")] public bool announce = true;
 
         ParticleSystem _ps; Transform _drops; AudioSource _audio; Light _flash; Transform _cam;
         float _nextFlash; bool _announced;
@@ -60,7 +63,7 @@ namespace Gamora.Madusha
             if (_cam == null && Camera.main != null) _cam = Camera.main.transform;
             float night = dusk != null ? dusk.Night : 0f;
             float target = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(startAtNight, fullAtNight, night));
-            Intensity = Mathf.MoveTowards(Intensity, Mathf.Max(target, 0.12f), Time.deltaTime * 0.05f);   // always at least a light drizzle
+            Intensity = forceIntensity >= 0f ? forceIntensity : Mathf.MoveTowards(Intensity, Mathf.Max(target, 0.12f), Time.deltaTime * 0.05f);   // always at least a light drizzle
             float cave = JungleAmbience.I != null ? JungleAmbience.I.CaveBlend : 0f;
 
             if (_cam != null)
@@ -75,7 +78,7 @@ namespace Gamora.Madusha
             JungleDusk.ExtraFog = 1f + Intensity * 0.5f;
             LiveWater.Rain = Intensity;
 
-            if (!_announced && Intensity > 0.05f)
+            if (!_announced && announce && Intensity > 0.05f)
             {
                 _announced = true;
                 JungleAmbience.I?.PlayThunder(0.2f);

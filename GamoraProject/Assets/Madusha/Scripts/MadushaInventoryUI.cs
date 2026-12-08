@@ -4,6 +4,7 @@ using System.Text;
 using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.InputSystem;
+using TMPro;
 using Gamora.Player;
 using InvItem = Gamora.Inventory.ItemData;
 using InvCategory = Gamora.Inventory.ItemCategory;
@@ -47,7 +48,7 @@ namespace Gamora.Madusha
         // the team's Backpack ([Tab] / [I], GameFlowOverlay). When it exists, this panel opens next to it
         // (eat / drop + bag limit) instead of using its own key, so there is only ONE [Tab].
         Component _overlay; System.Reflection.FieldInfo _overlayOpen; float _lookedForOverlay = -1f;
-        GameObject _panel; Text _title, _list, _info, _keys, _status;
+        GameObject _panel; TextMeshProUGUI _title, _list, _info, _keys, _status;
 
         void Awake() { I = this; }
 
@@ -94,27 +95,22 @@ namespace Gamora.Madusha
         // ---------- UI ----------
         void BuildUI()
         {
-            var go = new GameObject("MadushaBagCanvas", typeof(Canvas), typeof(CanvasScaler));
-            go.transform.SetParent(transform, false);
-            var canvas = go.GetComponent<Canvas>(); canvas.renderMode = RenderMode.ScreenSpaceOverlay; canvas.sortingOrder = 480;
-            var sc = go.GetComponent<CanvasScaler>(); sc.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize; sc.referenceResolution = new Vector2(1920, 1080);
+            var canvas = MadushaUI.MakeCanvas(transform, "MadushaBagCanvas", 480).transform;
 
-            _status = MadushaScreenFX.MakeText(go.transform, new Vector2(0.62f, 0.93f), new Vector2(0.985f, 0.985f), 20, FontStyle.Bold);
-            _status.alignment = TextAnchor.MiddleRight; _status.color = new Color(1f, 0.95f, 0.85f, 0.9f);
-            _status.gameObject.AddComponent<Shadow>().effectColor = new Color(0, 0, 0, 0.9f);
+            // small status pill, top right
+            MadushaUI.Panel(canvas, "StatusPill", new Vector2(0.66f, 0.935f), new Vector2(0.99f, 0.985f), new Color(0f, 0f, 0f, 0.45f), edge: false);
+            _status = MadushaUI.Text(canvas, new Vector2(0.67f, 0.935f), new Vector2(0.98f, 0.985f), 19, MadushaUI.Cream, FontStyles.Normal, TextAlignmentOptions.Center);
 
-            _panel = new GameObject("Bag", typeof(RectTransform), typeof(Image));
-            _panel.transform.SetParent(go.transform, false);
-            var r = (RectTransform)_panel.transform; r.anchorMin = new Vector2(0.68f, 0.16f); r.anchorMax = new Vector2(0.98f, 0.88f); r.offsetMin = r.offsetMax = Vector2.zero;
-            _panel.GetComponent<Image>().color = new Color(0.06f, 0.07f, 0.05f, 0.9f);
-            _title = MadushaScreenFX.MakeText(_panel.transform, new Vector2(0.05f, 0.9f), new Vector2(0.95f, 0.98f), 30, FontStyle.Bold);
-            _title.color = new Color(1f, 0.85f, 0.5f);
-            _list = MadushaScreenFX.MakeText(_panel.transform, new Vector2(0.07f, 0.36f), new Vector2(0.93f, 0.89f), 24, FontStyle.Normal);
-            _list.alignment = TextAnchor.UpperLeft; _list.color = new Color(0.92f, 0.92f, 0.88f); _list.supportRichText = true;
-            _info = MadushaScreenFX.MakeText(_panel.transform, new Vector2(0.07f, 0.22f), new Vector2(0.93f, 0.35f), 19, FontStyle.Italic);
-            _info.color = new Color(0.75f, 0.95f, 0.7f);
-            _keys = MadushaScreenFX.MakeText(_panel.transform, new Vector2(0.05f, 0.02f), new Vector2(0.95f, 0.21f), 17, FontStyle.Normal);
-            _keys.color = new Color(0.8f, 0.8f, 0.75f);
+            // eat / drop panel (beside the team backpack)
+            _panel = MadushaUI.Panel(canvas, "Bag", new Vector2(0.7f, 0.2f), new Vector2(0.975f, 0.82f), MadushaUI.PanelDark).gameObject;
+            MadushaUI.Band(_panel.transform, new Vector2(0.02f, 0.885f), new Vector2(0.98f, 0.985f), new Color(MadushaUI.Gold.r, MadushaUI.Gold.g, MadushaUI.Gold.b, 0.18f));
+            _title = MadushaUI.Text(_panel.transform, new Vector2(0.06f, 0.89f), new Vector2(0.94f, 0.98f), 26, MadushaUI.Gold, FontStyles.Bold | FontStyles.SmallCaps);
+            _title.characterSpacing = 6f;
+            _list = MadushaUI.Text(_panel.transform, new Vector2(0.08f, 0.37f), new Vector2(0.92f, 0.865f), 23, MadushaUI.Cream, FontStyles.Normal, TextAlignmentOptions.TopLeft);
+            _list.lineSpacing = 12f;
+            MadushaUI.Line(_panel.transform, new Vector2(0.08f, 0.355f), new Vector2(0.92f, 0.358f), new Color(1f, 1f, 1f, 0.12f));
+            _info = MadushaUI.Text(_panel.transform, new Vector2(0.08f, 0.22f), new Vector2(0.92f, 0.345f), 19, new Color(0.72f, 0.95f, 0.66f), FontStyles.Italic);
+            _keys = MadushaUI.Text(_panel.transform, new Vector2(0.05f, 0.03f), new Vector2(0.95f, 0.2f), 17, MadushaUI.Muted);
             _panel.SetActive(false);
         }
 
@@ -132,31 +128,32 @@ namespace Gamora.Madusha
             _ids.Sort(StringComparer.Ordinal);
             _sel = Mathf.Clamp(_sel, 0, Mathf.Max(0, _ids.Count - 1));
             int used = BagCount(inventory);
-            if (_status) _status.text = $"[Tab] Bag {used}/{capacity}      [J] Journal ({MadushaJournal.Count})" +
-                                        (TorchBattery.I != null ? $"      Torch {TorchBattery.I.Percent}%" : "");
+            if (_status) _status.text = MadushaUI.Keys($"[Tab] Bag <b>{used}/{capacity}</b>      [J] Journal <b>{MadushaJournal.Count}</b>" +
+                                        (IslandMap.Owned ? "      [M] Map" : "") +
+                                        (TorchBattery.I != null ? $"      Torch <b>{TorchBattery.I.Percent}%</b>" : ""));
             if (!_open || _panel == null) return;
 
-            _title.text = $"EAT / DROP     bag {used} / {capacity}";
+            _title.text = $"Supplies   <size=70%><color=#D8D2C0>{used} / {capacity}</color></size>";
             var sb = new StringBuilder();
             if (_ids.Count == 0) sb.Append("<i>Empty. Pick up food and items with [E].</i>\n");
             for (int i = 0; i < _ids.Count; i++)
             {
                 string line = $"{NameOf(_ids[i])}  x{inventory.GetCount(_ids[i])}";
-                sb.Append(i == _sel ? $"<color=#FFD36A>>  {line}</color>\n" : $"    {line}\n");
+                sb.Append(i == _sel ? $"<mark=#FFC85733><color=#FFD36A>  >  {line}  </color></mark>\n" : $"       {line}\n");
             }
             sb.Append("\n<color=#9AA39A>Key items:  ").Append(keyNames.Count > 0 ? string.Join(", ", keyNames) : "none").Append("</color>");
             _list.text = sb.ToString();
 
             if (_ids.Count > 0 && _ids[_sel] == "battery")
-                _info.text = "[U] Use:  recharge the torch" + (TorchBattery.I != null ? $"  (now {TorchBattery.I.Percent}%)" : "");
+                _info.text = MadushaUI.Keys("[U] Use:  recharge the torch") + (TorchBattery.I != null ? $"  (now {TorchBattery.I.Percent}%)" : "");
             else if (_ids.Count > 0 && Effects(_ids[_sel], out var hp, out var hu, out var st))
             {
                 var parts = new List<string>();
                 if (hp > 0) parts.Add($"+{hp:0} health"); if (hu > 0) parts.Add($"+{hu:0} hunger"); if (st > 0) parts.Add($"+{st:0} stamina");
-                _info.text = "[U] Eat / use:  " + string.Join(",  ", parts);
+                _info.text = MadushaUI.Keys("[U] Eat:  " + string.Join(",  ", parts));
             }
             else _info.text = _ids.Count > 0 ? "Can't be eaten. Used for crafting at the cooking pot." : "";
-            _keys.text = "[W] [S]  select        [U]  eat / use\n[X]  drop one        [Tab]  close";
+            _keys.text = MadushaUI.Keys("[W] [S]  select        [U]  eat / use\n[X]  drop one        [Tab]  close");
         }
 
         void Update()
