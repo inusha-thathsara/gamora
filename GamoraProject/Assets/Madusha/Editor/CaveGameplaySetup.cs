@@ -273,7 +273,7 @@ namespace Gamora.Editor
             var mr = g.AddComponent<MeshRenderer>();
             mr.sharedMaterial = MadushaEditorUtil.Lit("Mat_CaveWater", new Color(0.03f, 0.08f, 0.09f), 0.95f);
             mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            var lw = g.AddComponent<LiveWater>(); lw.calmStrength = 0.08f; lw.drift = new Vector2(0.003f, 0.002f); lw.deepColor = new Color(0.02f, 0.05f, 0.06f);
+            var lw = g.AddComponent<LiveWater>(); lw.calmBump = 0.12f; lw.flow = new Vector2(0.004f, 0.003f); lw.noSkyReflection = true;
 
             // water dripping from the ceiling into the pool
             float ceil = Physics.Raycast(g.transform.position + Vector3.up * 0.3f, Vector3.up, out var ch, 12f) ? ch.point.y - 0.1f : level + 4f;

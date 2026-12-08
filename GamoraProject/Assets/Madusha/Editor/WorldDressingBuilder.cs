@@ -1092,8 +1092,8 @@ namespace Gamora.Editor
                     g.AddComponent<MeshFilter>().sharedMesh = mesh;
                     var r = g.AddComponent<MeshRenderer>(); r.sharedMaterial = sea; r.shadowCastingMode = ShadowCastingMode.Off;
                     var w = g.AddComponent<LiveWater>();
-                    w.waveScale = 0.045f; w.drift = new Vector2(0.012f, 0.007f); w.calmStrength = 0.4f; w.rainStrength = 0.7f; w.gloss = 0.62f;
-                    w.deepColor = new Color(0.05f, 0.27f, 0.32f, 0.9f); w.skyReflections = false;
+                    w.ripplesPerMetre = 0.045f; w.flow = new Vector2(0.012f, 0.007f); w.calmBump = 0.4f; w.rainBump = 0.7f; w.smoothness = 0.62f;
+                    w.useTint = true; w.tint = new Color(0.05f, 0.27f, 0.32f, 0.9f); w.noSkyReflection = true;
                     g.AddComponent<GroundSkin>().targetPath = PathOf(mr.transform);
                     n++;
                 }

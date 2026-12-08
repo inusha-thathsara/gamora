@@ -97,6 +97,18 @@ namespace Gamora.Player
             }
         }
 
+        /// <summary>
+        /// Immediately kills the player (e.g., falling off a bridge or leaving map bounds).
+        /// </summary>
+        public void Kill()
+        {
+            if (IsDead) return;
+            Health = 0f;
+            IsDead = true;
+            OnStatsChanged?.Invoke();
+            OnPlayerDied?.Invoke();
+        }
+
         public void Heal(float amount)
         {
             if (IsDead || amount <= 0f) return;
