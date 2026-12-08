@@ -26,8 +26,8 @@ namespace Gamora.Cutscenes
         [SerializeField] ParticleSystem rainParticles;
         [SerializeField] Light[] flareLights;
         [SerializeField] ParticleSystem[] flareParticles;
-        [SerializeField] float extractionCountdown = 90f;
-        [SerializeField] bool allowKeyboardTestTrigger = false;
+        [SerializeField] float extractionCountdown = 120f;
+        [SerializeField] bool allowKeyboardTestTrigger = true;
 
         public bool FinaleActive { get; private set; }
         public bool HelicopterLanded { get; private set; }
@@ -229,23 +229,4 @@ namespace Gamora.Cutscenes
         }
     }
 
-    public class HelicopterBoardTrigger : MonoBehaviour, IInteractable
-    {
-        HelicopterFinaleController _controller;
-        bool _ready;
-
-        public string PromptText => _ready ? "Board Rescue Helicopter — Escape Island" : "Helicopter Descending...";
-
-        public void SetReady(bool ready, HelicopterFinaleController controller)
-        {
-            _ready = ready;
-            _controller = controller;
-        }
-
-        public void Interact(GameObject interactor)
-        {
-            if (_ready && _controller != null)
-                _controller.BoardAndEscape();
-        }
-    }
 }

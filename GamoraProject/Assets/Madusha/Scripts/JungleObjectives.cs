@@ -109,8 +109,8 @@ namespace Gamora.Madusha
         {
             if (itemId != "fuse") return;
             _step = 4;
-            SetObjective("Get out of the cave and head to the Army Camp across the bridge.");
-            Radio("...kzzt... you found it! ...now the army camp... fuel and a power cable... hurry, a storm is coming... kzzt...");
+            SetObjective("Leave the cave. Follow the lanterns and cross the wooden bridge to the Army Camp.");
+            Radio("...kzzt... you found it! ...outside the cave mouth... follow the lanterns across the bridge... the army camp is on the other side... kzzt...");
         }
 
         // ---------- UI ----------

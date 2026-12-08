@@ -11,7 +11,7 @@ namespace Gamora.Player
     public class Interactor : MonoBehaviour
     {
         [SerializeField] Transform rayOrigin;
-        [SerializeField] float interactDistance = 3f;
+        [SerializeField] float interactDistance = 4.5f;
         [SerializeField] LayerMask interactMask = ~0;
 
         public event Action<string> OnPromptChanged;

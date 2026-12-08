@@ -62,6 +62,7 @@ namespace Gamora.Player
             InitFootstepAudio();
             InitMapBounds();
             SetupWalkableBridgeAndBounds();
+            SnapSpawnToGround();
 
             Cursor.lockState = CursorLockMode.Locked;
             Cursor.visible = false;
@@ -267,6 +268,28 @@ namespace Gamora.Player
 
             if (outOfBounds)
                 _stats.Kill();
+        }
+
+        void SnapSpawnToGround()
+        {
+            if (SceneManager.GetActiveScene().name == "ArmyCamp" && QuestState.TowerActivated)
+            {
+                var gate = FindAnyObjectByType<Gamora.World.TowerEntranceGate>();
+                if (gate != null)
+                {
+                    _cc.enabled = false;
+                    transform.position = gate.transform.position - gate.transform.forward * 4f + Vector3.up * 0.5f;
+                    transform.rotation = Quaternion.LookRotation(-gate.transform.forward, Vector3.up);
+                    _cc.enabled = true;
+                }
+            }
+
+            if (Physics.Raycast(transform.position + Vector3.up * 2.5f, Vector3.down, out var hit, 12f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+            {
+                _cc.enabled = false;
+                transform.position = new Vector3(transform.position.x, hit.point.y + 0.08f, transform.position.z);
+                _cc.enabled = true;
+            }
         }
 
         void SetupWalkableBridgeAndBounds()

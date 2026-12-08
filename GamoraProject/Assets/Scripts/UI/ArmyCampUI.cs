@@ -38,13 +38,18 @@ namespace Gamora.UI
         {
             if (fadeOverlay != null) StartCoroutine(FadeInRoutine());
             if (messagePanel != null) messagePanel.SetActive(false);
-            if (toastPanel != null) toastPanel.SetActive(false);
-            if (stormBanner != null) stormBanner.SetActive(false);
+            if (toastPanel   != null) toastPanel.SetActive(false);
+            if (stormBanner  != null) stormBanner.SetActive(false);
             if (victoryPanel != null)
             {
                 victoryPanel.SetActive(false);
                 EnsureVictoryButtons();
             }
+
+            // Coming from TowerSite — show immediate boarding message
+            if (QuestState.TowerActivated)
+                ShowMessage("Signal received! The rescue helicopter is inbound — reach the Helipad NOW!");
+
             RefreshObjective();
         }
 

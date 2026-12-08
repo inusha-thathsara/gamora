@@ -16,6 +16,16 @@ namespace Gamora.World
 
         public event Action<string> OnGateMessage;
 
+        void Awake()
+        {
+            var box = GetComponent<BoxCollider>();
+            if (box != null)
+            {
+                box.isTrigger = true;
+                box.size = new Vector3(Mathf.Max(box.size.x, 36f), Mathf.Max(box.size.y, 6f), Mathf.Max(box.size.z, 8f));
+            }
+        }
+
         void OnTriggerEnter(Collider other)
         {
             var inv = other.GetComponentInParent<Inventory.Inventory>();
