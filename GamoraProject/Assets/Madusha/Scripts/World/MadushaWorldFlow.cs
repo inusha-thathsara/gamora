@@ -54,10 +54,12 @@ namespace Gamora.Madusha
             Profile = Resources.Load<SceneLookProfile>(Folder + sceneName + "_Look");
 
             var dressing = Resources.Load<GameObject>(Folder + sceneName + "_Dressing");
+            Transform dressingRoot = null;
             if (dressing != null)
             {
                 var d = Instantiate(dressing);
                 d.name = "MadushaDressing";
+                dressingRoot = d.transform;
                 // an invisible wall must never sit around something you use with [E] (it would block the interaction)
                 var bounds = d.transform.Find("PlayAreaBounds");
                 if (bounds != null)
@@ -71,6 +73,7 @@ namespace Gamora.Madusha
                     }
                 }
             }
+            DressingGrounding.GroundScatter(gameObject.scene, dressingRoot);
 
             if (Profile != null) ApplyLook(Profile);
             CinematicLook.Apply(Profile);

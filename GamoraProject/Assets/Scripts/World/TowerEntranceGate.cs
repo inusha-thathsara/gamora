@@ -6,7 +6,7 @@ using Gamora.Core;
 namespace Gamora.World
 {
     /// <summary>
-    /// Gates the Army Camp -> Tower Site north exit until the player has Fuel and Power Cable.
+    /// Leads from Army Camp to Tower Site before the distress signal is sent.
     /// </summary>
     public class TowerEntranceGate : MonoBehaviour
     {
@@ -16,7 +16,9 @@ namespace Gamora.World
 
         void OnTriggerEnter(Collider other)
         {
-            var inv = other.GetComponent<Inventory.Inventory>();
+            if (QuestState.TowerActivated) return;
+
+            var inv = other.GetComponentInParent<Inventory.Inventory>();
             if (inv == null) return;
 
             bool hasFuel = inv.Has("fuel") || QuestState.HasFuel;

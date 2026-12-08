@@ -41,7 +41,9 @@ namespace Gamora.Madusha
                     if (itemId == "fuse" && QuestState.HasFuse) return true;
                     return inv != null && inv.Has(itemId);
                 case Need.FuelAndCable:
-                    return (QuestState.HasFuel || (inv != null && inv.Has("fuel"))) && (QuestState.HasPowerCable || (inv != null && inv.Has("power_cable")));
+                    return !QuestState.TowerActivated
+                        && (QuestState.HasFuel || (inv != null && inv.Has("fuel")))
+                        && (QuestState.HasPowerCable || (inv != null && inv.Has("power_cable")));
                 case Need.TowerActivated:
                     return QuestState.TowerActivated;
                 default: return true;

@@ -13,7 +13,7 @@ namespace Gamora.Madusha
 {
     /// <summary>
     /// [Tab] Bag screen for the Jungle: see what you carry, eat/use [U] and drop [X] items.
-    /// The bag has a carry limit (capacity) for normal items; key items (torch, radio, fuse...) don't count.
+    /// Normal items above the bag's capacity weigh the player down. Key items don't count.
     /// Works on top of the team's Inventory WITHOUT changing it. Also shows a small "[Tab] Bag  [J] Journal" line.
     /// </summary>
     public class MadushaInventoryUI : MonoBehaviour
@@ -21,8 +21,9 @@ namespace Gamora.Madusha
         public static MadushaInventoryUI I { get; private set; }
         public static bool IsOpenNow => I != null && I._open;
 
-        [Tooltip("How many normal items fit in the bag (key items don't count).")]
-        public int capacity = 12;
+        const int DefaultCapacity = 12;
+        [Min(0), Tooltip("How many normal items can be carried before movement is penalized.")]
+        public int capacity = DefaultCapacity;
         public Gamora.Inventory.Inventory inventory;
         public PlayerStats stats;
 
@@ -64,16 +65,13 @@ namespace Gamora.Madusha
 
         void OnDestroy() { if (inventory != null) inventory.OnInventoryChanged -= Refresh; if (I == this) I = null; }
 
-        // ---------- capacity (used by MadushaPickup) ----------
         public static int BagCount(Gamora.Inventory.Inventory inv)
         {
             int n = 0;
             if (inv != null) foreach (var kv in inv.Items) if (!KeyItems.Contains(kv.Key)) n += kv.Value;
             return n;
         }
-        public static int Capacity => I != null ? I.capacity : 999;
-        public static bool HasRoom(Gamora.Inventory.Inventory inv, string id, int count)
-            => KeyItems.Contains(id) || BagCount(inv) + count <= Capacity;
+        public static int Capacity => I != null ? Mathf.Max(0, I.capacity) : DefaultCapacity;
 
         public string NameOf(string id)
         {
@@ -128,12 +126,15 @@ namespace Gamora.Madusha
             _ids.Sort(StringComparer.Ordinal);
             _sel = Mathf.Clamp(_sel, 0, Mathf.Max(0, _ids.Count - 1));
             int used = BagCount(inventory);
-            if (_status) _status.text = MadushaUI.Keys($"[Tab] Bag <b>{used}/{capacity}</b>      [J] Journal <b>{MadushaJournal.Count}</b>" +
+            bool overloaded = used > Capacity;
+            string load = $"{used}/{Capacity}";
+            if (overloaded) load = $"<color=#FF946B>{load}</color>";
+            if (_status) _status.text = MadushaUI.Keys($"[Tab] Bag <b>{load}</b>      [J] Journal <b>{MadushaJournal.Count}</b>" +
                                         (IslandMap.Owned ? "      [M] Map" : "") +
                                         (TorchBattery.I != null ? $"      Torch <b>{TorchBattery.I.Percent}%</b>" : ""));
             if (!_open || _panel == null) return;
 
-            _title.text = $"Supplies   <size=70%><color=#D8D2C0>{used} / {capacity}</color></size>";
+            _title.text = $"{(overloaded ? "Overloaded" : "Supplies")}   <size=70%>{load}</size>";
             var sb = new StringBuilder();
             if (_ids.Count == 0) sb.Append("<i>Empty. Pick up food and items with [E].</i>\n");
             for (int i = 0; i < _ids.Count; i++)

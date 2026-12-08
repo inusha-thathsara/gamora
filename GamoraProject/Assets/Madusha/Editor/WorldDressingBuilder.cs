@@ -241,7 +241,7 @@ namespace Gamora.Editor
                             if (!Physics.Raycast(p, Vector3.down, out var hit, 400f, ~0, QueryTriggerInteraction.Ignore)) continue;
                             if (hit.point.y < waterY) continue;
                             if (!isMenu && (hit.point.y < spawn.y - 8f || hit.point.y > spawn.y + 30f)) continue;   // ravines / far cliffs
-                            var surf = Classify(hit, temps);
+                            var surf = Classify(hit);
                             if (surf == Surface.None) continue;
                             bool steep = hit.normal.y < 0.85f;                    // > ~32 degrees
                             placed += DressCell(root.transform, chunks, sets, hit, surf, steep, spawn, interest, placedBig, isMenu);
@@ -292,6 +292,7 @@ namespace Gamora.Editor
                 if (list == null || list.Count == 0) return 0;
                 var p = hit.point + new Vector3(Random.Range(-0.6f, 0.6f), 0f, Random.Range(-0.6f, 0.6f));
                 if (!Physics.Raycast(p + Vector3.up * 3f, Vector3.down, out var h, 6f, ~0, QueryTriggerInteraction.Ignore)) return 0;
+                if (Classify(h) == Surface.None) return 0;
                 p = h.point;
                 if (!isMenu && !ClearOfRoutes(kind, p, spawn, interest)) return 0;
                 if (kind == Kind.Tree || kind == Kind.Bush)
@@ -533,9 +534,11 @@ namespace Gamora.Editor
             return false;
         }
 
-        static Surface Classify(RaycastHit hit, List<GameObject> temps)
+        static Surface Classify(RaycastHit hit)
         {
             if (hit.collider is TerrainCollider) return Surface.Green;
+            var source = TempSources.TryGetValue(hit.collider, out var renderer) ? renderer.transform : hit.collider.transform;
+            if (!DressingGrounding.IsGroundMesh(source)) return Surface.None;
             var b = hit.collider.bounds;
             if (Mathf.Max(b.size.x, b.size.z) < 12f) return Surface.None;             // a prop, roof, crate, rock...
             var mat = MaterialAt(hit);
@@ -725,7 +728,7 @@ namespace Gamora.Editor
                 var mb = Bounds(mastFix.gameObject);
                 var yb = Bounds(yardFix.gameObject);
                 if (yb.size.z > yb.size.x) { yardFix.localRotation = Quaternion.Euler(0f, 90f, 0f) * yardFix.localRotation; yb = Bounds(yardFix.gameObject); }
-                yardFix.position += new Vector3(mb.center.x - yb.center.x, (mb.max.y - 1.3f) - yb.center.y, mb.center.z - yb.center.z + 0.2f);
+                yardFix.position += new Vector3(mb.center.x - yb.center.x, mb.max.y - 1.3f - yb.center.y, mb.center.z - yb.center.z);
             }
             var deck = Find(inst.transform, "DeckPlank"); float deckY = deck != null ? Bounds(deck.gameObject).max.y : b.min.y + b.size.y * 0.35f;
             var mastT = Find(inst.transform, "MainMast"); var mast = mastT != null ? Bounds(mastT.gameObject) : new Bounds(new Vector3(0f, b.center.y, 0f), new Vector3(0.3f, b.size.y, 0.3f));

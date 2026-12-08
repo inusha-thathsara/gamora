@@ -4,7 +4,7 @@ using Gamora.World;
 namespace Gamora.Madusha
 {
     /// <summary>
-    /// [E] Pick up an item in the jungle (food, cloth...). Respects the bag limit of MadushaInventoryUI.
+    /// [E] Pick up an item in the jungle (food, cloth...).
     /// A small firefly-like glint floats over it so it can be found in the dark (no real light = cheap).
     /// </summary>
     public class MadushaPickup : MonoBehaviour, IInteractable
@@ -54,13 +54,6 @@ namespace Gamora.Madusha
             if (_taken || MadushaScreenFX.I.NoteBlocksInteract) return;
             var inv = interactor != null ? interactor.GetComponent<Gamora.Inventory.Inventory>() : null;
             if (inv == null) inv = FindAnyObjectByType<Gamora.Inventory.Inventory>();
-            if (inv != null && !MadushaInventoryUI.HasRoom(inv, itemId, count))
-            {
-                int cap = MadushaInventoryUI.Capacity;
-                MadushaScreenFX.I.Message($"Your bag is full ({cap}/{cap}).  Press [Tab] to eat or drop something.", 2.5f);
-                JungleAmbience.I?.PlayStoneClick();
-                return;
-            }
             _taken = true;
             if (inv != null) inv.Add(itemId, count);
             JungleObjectives.I?.OnItemPicked(itemId);

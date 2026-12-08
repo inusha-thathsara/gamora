@@ -30257,6 +30257,18 @@ PrefabInstance:
       propertyPath: 'm_Materials.Array.data[0]'
       value: 
       objectReference: {fileID: 2100000, guid: ae41cdbad1c844e4eaac26b82ea8fb6a, type: 2}
+    - target: {fileID: 1793454805039492882, guid: 10cd3f76188299a47b72ebd48dadb6fa, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0.3687046
+      objectReference: {fileID: 0}
+    - target: {fileID: 1793454805039492882, guid: 10cd3f76188299a47b72ebd48dadb6fa, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 6.9346256
+      objectReference: {fileID: 0}
+    - target: {fileID: 1793454805039492882, guid: 10cd3f76188299a47b72ebd48dadb6fa, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: -0.15076844
+      objectReference: {fileID: 0}
     - target: {fileID: 8213834126148545667, guid: 10cd3f76188299a47b72ebd48dadb6fa, type: 3}
       propertyPath: m_LocalPosition.x
       value: 16.5

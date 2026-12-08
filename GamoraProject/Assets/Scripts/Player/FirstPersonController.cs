@@ -2,6 +2,7 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 using Gamora.Core;
+using Gamora.Madusha;
 
 namespace Gamora.Player
 {
@@ -31,6 +32,7 @@ namespace Gamora.Player
 
         CharacterController _cc;
         PlayerStats _stats;
+        Inventory.Inventory _inventory;
         AudioSource _footstepSource;
         AudioClip _proceduralFootstepClip;
         AudioClip[] _sandSteps, _dirtSteps, _woodSteps, _stoneSteps, _concreteSteps;
@@ -53,6 +55,7 @@ namespace Gamora.Player
             _cc.stepOffset = Mathf.Max(_cc.stepOffset, 0.7f);
             _cc.slopeLimit = Mathf.Max(_cc.slopeLimit, 75f);
             _stats = GetComponent<PlayerStats>();
+            _inventory = GetComponent<Inventory.Inventory>();
             if (cameraPivot == null && Camera.main != null)
                 cameraPivot = Camera.main.transform;
 
@@ -94,9 +97,11 @@ namespace Gamora.Player
             Vector3 input = (transform.right * x + transform.forward * z).normalized;
 
             bool wantsSprint = (kb.leftShiftKey.isPressed || kb.mKey.isPressed) && input.sqrMagnitude > 0.01f;
-            bool isSprinting = wantsSprint && (_stats == null || (_stats.CanSprint && _stats.TryDrainStamina(sprintStaminaCostPerSec * Time.deltaTime)));
+            int excess = Mathf.Clamp(MadushaInventoryUI.BagCount(_inventory) - MadushaInventoryUI.Capacity, 0, 10);
+            float staminaCost = sprintStaminaCostPerSec * (1f + 0.10f * excess);
+            bool isSprinting = wantsSprint && (_stats == null || (_stats.CanSprint && _stats.TryDrainStamina(staminaCost * Time.deltaTime)));
 
-            float speed = isSprinting ? sprintSpeed : walkSpeed;
+            float speed = (isSprinting ? sprintSpeed : walkSpeed) * (1f - 0.04f * excess);
 
             if (_cc.isGrounded && _verticalVelocity < 0f)
                 _verticalVelocity = -2f;
