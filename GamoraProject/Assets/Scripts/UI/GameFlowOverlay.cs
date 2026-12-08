@@ -30,6 +30,15 @@ namespace Gamora.UI
                 SceneManager.sceneLoaded += OnSceneLoaded;
                 _sceneHookRegistered = true;
             }
+
+            // If multiple scenes were left open additively in the Editor when pressing Ctrl+P,
+            // reload only the active scene cleanly so Ctrl+P matches Restart Scene.
+            if (SceneManager.sceneCount > 1)
+            {
+                SceneManager.LoadScene(SceneManager.GetActiveScene().name, LoadSceneMode.Single);
+                return;
+            }
+
             TryAttachToScene(SceneManager.GetActiveScene());
         }
 
@@ -43,6 +52,8 @@ namespace Gamora.UI
 
             var go = new GameObject("GameFlowOverlay");
             go.AddComponent<GameFlowOverlay>();
+            if (FindAnyObjectByType<IslandMinimap>() == null)
+                go.AddComponent<IslandMinimap>();
         }
 
         PlayerStats _stats;
@@ -167,6 +178,33 @@ namespace Gamora.UI
             if (_backpackQuestText == null || _backpackItemsText == null) return;
 
             var questSb = new StringBuilder();
+
+            // Show tower repair progress when in TowerSite
+            if (_repairController != null && SceneManager.GetActiveScene().name == "TowerSite")
+            {
+                questSb.AppendLine("<color=#F2A93B>— TOWER REPAIR —</color>");
+                var stepNames = new[]
+                {
+                    "Refuel Generator",
+                    "Connect Power Cable",
+                    "Fix Short Circuit",
+                    "Tune 142.8 MHz",
+                    "Activate Tower"
+                };
+                int current = (int)_repairController.CurrentStep;
+                for (int i = 0; i < stepNames.Length; i++)
+                {
+                    if (i < current)
+                        questSb.AppendLine($"  <color=#6FB359>[X]</color> {stepNames[i]}");
+                    else if (i == current)
+                        questSb.AppendLine($"  <color=#F2A93B>[>]</color> {stepNames[i]}");
+                    else
+                        questSb.AppendLine($"  <color=#4A555A>[ ]</color> {stepNames[i]}");
+                }
+                questSb.AppendLine();
+            }
+
+            questSb.AppendLine("<color=#F2A93B>— KEY ITEMS —</color>");
             foreach (var (id, label) in QuestGearOrder)
             {
                 bool has = (_inventory != null && _inventory.Has(id)) || id switch
@@ -196,8 +234,8 @@ namespace Gamora.UI
                     string display = data != null && !string.IsNullOrEmpty(data.displayName) ? data.displayName : kv.Key;
                     string hint = kv.Key switch
                     {
-                        "bandage" => " [1]",
-                        "med_pack" => " [2]",
+                        "bandage"      => " [1]",
+                        "med_pack"     => " [2]",
                         "energy_drink" => " [3]",
                         "island_feast" => " [4]",
                         _ => string.Empty
@@ -215,7 +253,7 @@ namespace Gamora.UI
                 bool canCraft = cloth >= 2;
                 _craftBandageButton.interactable = canCraft;
                 _craftBandageLabel.text = canCraft
-                    ? $"CRAFT BANDAGE (2 Cloth Scrap)"
+                    ? "CRAFT BANDAGE (2 Cloth Scrap)"
                     : $"CRAFT BANDAGE ({cloth}/2 Cloth Scrap)";
             }
         }
@@ -297,15 +335,15 @@ namespace Gamora.UI
             CreateButton(_controlsPanel.transform, "BACK", new Vector2(0f, -158f), new Vector2(200f, 44f), GamoraPalette.HudBarBg, () => _controlsPanel.SetActive(false));
             _controlsPanel.SetActive(false);
 
-            // Backpack / Inventory Overview Modal ([Tab] / [I])
-            _backpackPanel = CreatePanel(canvasGo.transform, "BackpackPanel", new Vector2(660f, 520f), GamoraPalette.HudPanel);
-            CreateText(_backpackPanel.transform, "BACKPACK & CRAFTING", new Vector2(0f, 218f), new Vector2(580f, 44f), 28, GamoraPalette.AccentAmber, true);
-            CreateText(_backpackPanel.transform, "QUEST GEAR & TOOLS", new Vector2(-150f, 166f), new Vector2(280f, 28f), 16, GamoraPalette.AccentAmber, true);
-            CreateText(_backpackPanel.transform, "SUPPLIES & INGREDIENTS", new Vector2(150f, 166f), new Vector2(280f, 28f), 16, GamoraPalette.AccentAmber, true);
-            _backpackQuestText = CreateLeftText(_backpackPanel.transform, "BackpackQuestList", new Vector2(-150f, 24f), new Vector2(280f, 240f), 17, GamoraPalette.HudText);
-            _backpackItemsText = CreateLeftText(_backpackPanel.transform, "BackpackSupplyList", new Vector2(150f, 24f), new Vector2(280f, 240f), 17, GamoraPalette.HudText);
-            (_craftBandageButton, _craftBandageLabel) = CreateButtonWithLabel(_backpackPanel.transform, "CRAFT BANDAGE (0/2 Cloth Scrap)", new Vector2(0f, -148f), new Vector2(360f, 44f), GamoraPalette.HungerGreen, CraftBandageFromBackpack);
-            CreateButton(_backpackPanel.transform, "CLOSE [TAB / I]", new Vector2(0f, -206f), new Vector2(240f, 44f), GamoraPalette.HudBarBg, () => ToggleBackpack(false));
+            // Backpack / Inventory Overview Modal ([Tab] / [I]) — taller to fit Tower Repair section
+            _backpackPanel = CreatePanel(canvasGo.transform, "BackpackPanel", new Vector2(700f, 580f), GamoraPalette.HudPanel);
+            CreateText(_backpackPanel.transform, "BACKPACK & CRAFTING", new Vector2(0f, 248f), new Vector2(620f, 44f), 28, GamoraPalette.AccentAmber, true);
+            CreateText(_backpackPanel.transform, "QUEST GEAR & PROGRESS", new Vector2(-165f, 196f), new Vector2(300f, 28f), 16, GamoraPalette.AccentAmber, true);
+            CreateText(_backpackPanel.transform, "SUPPLIES & INGREDIENTS", new Vector2(165f, 196f), new Vector2(300f, 28f), 16, GamoraPalette.AccentAmber, true);
+            _backpackQuestText = CreateLeftText(_backpackPanel.transform, "BackpackQuestList", new Vector2(-165f, 10f), new Vector2(300f, 300f), 16, GamoraPalette.HudText);
+            _backpackItemsText = CreateLeftText(_backpackPanel.transform, "BackpackSupplyList", new Vector2(165f, 10f), new Vector2(300f, 300f), 16, GamoraPalette.HudText);
+            (_craftBandageButton, _craftBandageLabel) = CreateButtonWithLabel(_backpackPanel.transform, "CRAFT BANDAGE (0/2 Cloth Scrap)", new Vector2(0f, -186f), new Vector2(380f, 44f), GamoraPalette.HungerGreen, CraftBandageFromBackpack);
+            CreateButton(_backpackPanel.transform, "CLOSE [TAB / I]", new Vector2(0f, -244f), new Vector2(240f, 44f), GamoraPalette.HudBarBg, () => ToggleBackpack(false));
             _backpackPanel.SetActive(false);
 
             // Death / Game Over Panel

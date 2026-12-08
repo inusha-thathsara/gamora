@@ -36,6 +36,18 @@ namespace Gamora.Madusha
                      interactor.GetComponentInParent<FirstPersonController>());
         }
 
+        void Awake()
+        {
+            if (doorPivot != null) return;
+
+            var box = GetComponent<BoxCollider>();
+            if (box != null)
+            {
+                box.isTrigger = true;
+                box.size = new Vector3(Mathf.Max(box.size.x, 8f), Mathf.Max(box.size.y, 5f), Mathf.Max(box.size.z, 8f));
+            }
+        }
+
         void OnTriggerEnter(Collider other)
         {
             if (_leaving) return;

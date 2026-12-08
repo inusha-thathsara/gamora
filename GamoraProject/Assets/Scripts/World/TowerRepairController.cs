@@ -1,5 +1,7 @@
 using System;
+using System.Collections;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using Gamora.Core;
 using Gamora.Player;
 
@@ -94,7 +96,11 @@ namespace Gamora.World
         public void InteractWithDevice(TowerDeviceType device, GameObject interactor)
         {
             var inv = interactor.GetComponentInParent<Inventory.Inventory>();
-            if (inv == null) return;
+            if (inv == null)
+            {
+                Debug.LogWarning("[TowerRepairController] Interactor has no Inventory in parent hierarchy: " + interactor.name);
+                return;
+            }
 
             if (CurrentStep == TowerRepairStep.Completed)
             {
@@ -179,7 +185,14 @@ namespace Gamora.World
                         if (towerBeaconLight != null) towerBeaconLight.enabled = true;
                         CurrentStep = TowerRepairStep.Completed;
                         OnStepChanged?.Invoke(CurrentStep);
-                        OnStatusMessage?.Invoke("LAST SIGNAL SENT! A storm is rolling in — sprint back to the Army Camp Helipad!");
+                        OnStatusMessage?.Invoke("LAST SIGNAL SENT! A storm is rolling in — loading Army Camp...");
+
+                        // Save player state then transition directly to helicopter finale
+                        var playerInv = interactor.GetComponentInParent<Inventory.Inventory>();
+                        var playerStats = interactor.GetComponentInParent<PlayerStats>();
+                        QuestState.SavePlayerState(playerInv, playerStats);
+
+                        StartCoroutine(LoadArmyCampAfterDelay(2.5f));
                     }
                     else
                     {
@@ -206,7 +219,12 @@ namespace Gamora.World
         {
             IsTuningOpen = false;
             var fpc = FindAnyObjectByType<FirstPersonController>();
-            if (fpc != null) fpc.enabled = true;
+            if (fpc != null)
+            {
+                var stats = fpc.GetComponent<PlayerStats>();
+                if (stats == null || !stats.IsDead)
+                    fpc.enabled = true;
+            }
             Cursor.lockState = CursorLockMode.Locked;
             Cursor.visible = false;
             OnCloseRadioTuner?.Invoke();
@@ -238,22 +256,50 @@ namespace Gamora.World
             TowerRepairStep.ActivateTower     => "Step 5: Press the Activation Button at the Radio Console.",
             _                                 => "Head down the south trail to the Army Camp Helipad!"
         };
-    }
 
-    /// <summary>
-    /// Attaches to Generator, Breaker Box, and Radio Console to route [E] interaction to TowerRepairController.
-    /// </summary>
-    public class TowerStepInteractable : MonoBehaviour, IInteractable
-    {
-        [SerializeField] TowerRepairController controller;
-        [SerializeField] TowerDeviceType deviceType;
-
-        public string PromptText => controller != null ? controller.GetPromptForDevice(deviceType) : "Inspect Equipment";
-
-        public void Interact(GameObject interactor)
+        /// <summary>
+        /// Waits briefly so the activation sound + beacon flash play,
+        /// then loads ArmyCamp directly — skipping the south trail walk.
+        /// HelicopterFinaleController.Start() auto-triggers because TowerActivated == true.
+        /// </summary>
+        IEnumerator LoadArmyCampAfterDelay(float delay)
         {
-            if (controller != null)
-                controller.InteractWithDevice(deviceType, interactor);
+            // Freeze player input during transition
+            var fpc = FindAnyObjectByType<FirstPersonController>();
+            if (fpc != null) fpc.enabled = false;
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible   = false;
+
+            // Brief pause — beacon light pulses, activation sound plays
+            yield return new WaitForSeconds(delay);
+
+            // Fade to black via a full-screen overlay created at runtime
+            var fadeGO  = new GameObject("TransitionFade");
+            var canvas  = fadeGO.AddComponent<Canvas>();
+            canvas.renderMode  = RenderMode.ScreenSpaceOverlay;
+            canvas.sortingOrder = 100;
+            fadeGO.AddComponent<UnityEngine.UI.CanvasScaler>();
+            var img = new GameObject("FadeImage").AddComponent<UnityEngine.UI.Image>();
+            img.transform.SetParent(fadeGO.transform, false);
+            img.rectTransform.anchorMin = Vector2.zero;
+            img.rectTransform.anchorMax = Vector2.one;
+            img.rectTransform.offsetMin = Vector2.zero;
+            img.rectTransform.offsetMax = Vector2.zero;
+            img.color = new Color(0.04f, 0.06f, 0.08f, 0f);
+
+            float fadeTime = 1.2f, t = 0f;
+            while (t < fadeTime)
+            {
+                t += Time.deltaTime;
+                img.color = new Color(0.04f, 0.06f, 0.08f, Mathf.SmoothStep(0f, 1f, t / fadeTime));
+                yield return null;
+            }
+
+            if (Application.CanStreamedLevelBeLoaded("ArmyCamp"))
+                SceneManager.LoadScene("ArmyCamp");
+            else
+                OnStatusMessage?.Invoke("ArmyCamp scene missing from Build Settings!");
         }
     }
+
 }

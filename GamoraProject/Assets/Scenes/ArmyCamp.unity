@@ -17859,7 +17859,7 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: 535101920056405798, guid: 1ec1ceaf7f0413f489103c5f233f2aa6, type: 3}
       propertyPath: m_IsActive
-      value: 0
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 3710384632465206234, guid: 1ec1ceaf7f0413f489103c5f233f2aa6, type: 3}
       propertyPath: m_Name
@@ -17919,7 +17919,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7244702136585218234, guid: 1ec1ceaf7f0413f489103c5f233f2aa6, type: 3}
       propertyPath: m_IsActive
-      value: 0
+      value: 1
       objectReference: {fileID: 0}
     m_RemovedComponents:
     - {fileID: 2825606459404491736, guid: 1ec1ceaf7f0413f489103c5f233f2aa6, type: 3}
@@ -25643,21 +25643,6 @@ CapsuleCollider:
   m_Height: 3.8
   m_Direction: 1
   m_Center: {x: 0, y: 0, z: 0}
---- !u!115 &1039187604
-MonoScript:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_Name: 
-  serializedVersion: 7
-  m_DefaultReferences: {}
-  m_Icon: {fileID: 0}
-  m_Type: 0
-  m_ExecutionOrder: 0
-  m_ClassName: HelicopterBoardTrigger
-  m_Namespace: Gamora.Cutscenes
-  m_AssemblyName: Assembly-CSharp
 --- !u!64 &1048011178
 MeshCollider:
   m_ObjectHideFlags: 0
@@ -36775,7 +36760,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 1679375039}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 1039187604}
+  m_Script: {fileID: 11500000, guid: 80989168c7111701cd12325684566167, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Gamora.Cutscenes.HelicopterBoardTrigger
 --- !u!65 &1679375041
@@ -52689,7 +52674,7 @@ MonoBehaviour:
   - {fileID: 772824144}
   - {fileID: 1709136937}
   - {fileID: 1289520219}
-  extractionCountdown: 90
+  extractionCountdown: 120
   allowKeyboardTestTrigger: 0
 --- !u!4 &1917633982
 Transform:
