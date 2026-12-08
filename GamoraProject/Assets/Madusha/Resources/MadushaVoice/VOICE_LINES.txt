@@ -1,0 +1,16 @@
+VOICE LINES FOR ELEVENLABS
+Make each line in ElevenLabs, download it and save it in THIS folder with EXACTLY the file name shown (.mp3).
+Voices: 'You' = the survivor (young adult, tired, hurt, quiet). 'Radio' = military radio operator (calm, firm). Add a radio filter later if you like.
+Lines without a file still show as subtitles, so the game works before every voice is done.
+
+prologue_radio.mp3   [Radio]   Mayday, mayday! This is the Sierra-Two... the engine's gone, we're drifting onto the rocks... all hands, brace! Brace!
+arrive_Beach.mp3   [You]   I'm alive... The others... where is everyone? I need a light before it gets dark.
+leave_Beach.mp3   [You]   The torch will have to do. Into the jungle.
+arrive_Jungle.mp3   [You]   It's getting dark fast... and something is watching me from the trees.
+leave_Jungle.mp3   [You]   I've got the fuse. The army camp should be across the ravine.
+arrive_ArmyCamp.mp3   [You]   An army camp... abandoned. There has to be fuel and a power cable here.
+leave_ArmyCamp.mp3   [You]   Fuel and cable. Now up the mountain, to the tower.
+arrive_TowerSite.mp3   [You]   The radio tower. If I can get it running... someone will hear us.
+leave_TowerSite.mp3   [You]   The signal is out. Back down to the camp, the helicopter needs somewhere to land.
+return_ArmyCamp.mp3   [Radio]   Sierra-Two survivor, we hear you. Rescue is inbound, five minutes. Hold on!
+memory_Beach.mp3   [You]   The storm... the waves lifting the ship... the rocks... the hull splitting apart... then nothing.

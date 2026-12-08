@@ -18,6 +18,8 @@ namespace Gamora.Madusha
         [Tooltip("Turn off sky reflections (for water inside the cave).")] public bool noSkyReflection;
         [Tooltip("Render animated translucent caustic veins (underground cave spring).")] public bool isCavePool;
         [Range(0f, 1f)] public float smoothness = 0.88f;
+        [Tooltip("Tint the water with 'tint' (used for the sea skins and the cave pool).")] public bool useTint;
+        public Color tint = new Color(0.05f, 0.27f, 0.32f, 0.9f);
 
         Material _m; Vector2 _off, _bumpOff; float _bumpPhase;
         static Texture2D _normal, _caustic;
@@ -39,6 +41,7 @@ namespace Gamora.Madusha
                 if (_m.HasProperty("_BaseMap")) _m.SetTexture("_BaseMap", _caustic);
             }
             if (_m.HasProperty("_Smoothness")) _m.SetFloat("_Smoothness", smoothness);
+            if (useTint && _m.HasProperty("_BaseColor")) _m.SetColor("_BaseColor", tint);
             if (noSkyReflection && _m.HasProperty("_EnvironmentReflections"))
             { _m.SetFloat("_EnvironmentReflections", 0f); _m.EnableKeyword("_ENVIRONMENTREFLECTIONS_OFF"); }
             _bumpPhase = Random.Range(0f, 10f);

@@ -28,7 +28,7 @@ namespace Gamora.Madusha
                     px[y * N + x] = new Color32(255, 255, 255, (byte)(a * 255));
                 }
             tex.SetPixels32(px); tex.Apply();
-            s = Sprite.Create(tex, new Rect(0, 0, N, N), new Vector2(0.5f, 0.5f), 100f);
+            s = Sprite.Create(tex, new Rect(0, 0, N, N), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect);
             _cache[name] = s;
             return s;
         }
