@@ -96,12 +96,34 @@ namespace Gamora.Madusha
                     return null;
 
                 case "ArmyCamp":
+                    if (RescueFlow.Pending || CampNight.HoldOut)
+                    {
+                        var bat = CampNight.BatteryToFind(_fpc != null ? _fpc.transform.position : Vector3.zero);
+                        if (bat != null) { text = "Torch dying - find a battery"; return bat; }
+                    }
+                    if (CampNight.HoldOut)
+                    {
+                        var hpad = Named("Helipad_Ring") ?? Named("Helipad");
+                        text = $"Survive - helicopter in {Mathf.CeilToInt(CampNight.HoldLeft)}s"; return hpad;
+                    }
+                    if (RescueFlow.Pending)
+                    {
+                        Transform best = null; float bd = float.MaxValue; var me = _fpc != null ? _fpc.transform.position : Vector3.zero;
+                        foreach (var fl in RescueFlow.Flares)
+                        {
+                            if (fl == null || fl.GetComponent<RescueFlare>().Lit) continue;
+                            float dd = (fl.position - me).sqrMagnitude; if (dd < bd) { bd = dd; best = fl; }
+                        }
+                        text = $"Light the flares ({RescueFlow.FlaresLit}/3)"; return best;
+                    }
                     if (QuestState.TowerActivated)
                     {
                         var pad = Named("Helipad_Ring") ?? Named("Helipad");
                         text = "Helipad - wait for the rescue"; return pad;
                     }
                     bool fuel = QuestState.HasFuel || Has("fuel"), cable = QuestState.HasPowerCable || Has("power_cable");
+                    if (!fuel && CampSearch.Fuel != null && !CampSearch.Fuel.GetComponent<PickupItem>().IsCollected) { text = "Fuel can - search the far tent"; return CampSearch.Fuel; }
+                    if (!cable && CampSearch.Cable != null && !CampSearch.Cable.GetComponent<PickupItem>().IsCollected) { text = "Power cable - search the tents"; return CampSearch.Cable; }
                     if (!fuel || !cable)
                     {
                         var crate = NearestClosedCrate(!fuel ? "fuel" : "power_cable") ?? NearestClosedCrate(null);
@@ -115,6 +137,7 @@ namespace Gamora.Madusha
                     if (ctrl == null) return null;
                     if (ctrl.CurrentStep == TowerRepairStep.Completed)
                     {
+                        if (TowerStory.DetourNext != null) { text = "Trail blocked - follow the green glow sticks"; return TowerStory.DetourNext; }
                         var back = FindAnyObjectByType<ArmyCampReturnGate>();
                         text = "Back down to the camp"; return back != null ? back.transform : null;
                     }
