@@ -151,10 +151,10 @@ namespace Gamora.Madusha
             {
                 var parts = new List<string>();
                 if (hp > 0) parts.Add($"+{hp:0} health"); if (hu > 0) parts.Add($"+{hu:0} hunger"); if (st > 0) parts.Add($"+{st:0} stamina");
-                _info.text = MadushaUI.Keys("[U] Eat:  " + string.Join(",  ", parts));
+                _info.text = MadushaUI.Keys($"[U] {UseWording(_ids[_sel], hu).action}:  " + string.Join(",  ", parts));
             }
-            else _info.text = _ids.Count > 0 ? "Can't be eaten. Used for crafting at the cooking pot." : "";
-            _keys.text = MadushaUI.Keys("[W] [S]  select        [U]  eat / use\n[X]  drop one        [Tab]  close");
+            else _info.text = _ids.Count > 0 ? "Crafting material." : "";
+            _keys.text = MadushaUI.Keys("[W] [S]  select        [U]  use item\n[X]  drop one        [Tab]  close");
         }
 
         void Update()
@@ -210,6 +210,14 @@ namespace Gamora.Madusha
             Refresh();
         }
 
+        static (string action, string past) UseWording(string id, float hunger) => id switch
+        {
+            "bandage" => ("Apply bandage", "applied"),
+            "energy_drink" => ("Drink", "drank"),
+            _ when hunger > 0f => ("Eat", "ate"),
+            _ => ("Use", "used")
+        };
+
         void Use(string id)
         {
             if (inventory == null || stats == null) return;
@@ -224,13 +232,13 @@ namespace Gamora.Madusha
                 Refresh();
                 return;
             }
-            if (!Effects(id, out var hp, out var hu, out var st)) { MadushaScreenFX.I.Message($"You can't eat the {NameOf(id)}.", 1.5f); return; }
+            if (!Effects(id, out var hp, out var hu, out var st)) { MadushaScreenFX.I.Message($"You can't use the {NameOf(id)} here.", 1.5f); return; }
             if (!inventory.Remove(id, 1)) return;
             if (hp > 0) stats.Heal(hp);
             if (st > 0) stats.RestoreStamina(st);
             if (hu > 0) stats.RestoreHunger(hu);
             JungleAmbience.I?.PlayPickup();
-            MadushaScreenFX.I.Message($"You ate the {NameOf(id)}.", 1.2f);
+            MadushaScreenFX.I.Message($"You {UseWording(id, hu).past} the {NameOf(id)}.", 1.2f);
         }
 
         void Drop(string id)

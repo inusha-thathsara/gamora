@@ -287,6 +287,7 @@ namespace Gamora.UI
             });
             CreateButton(_pausePanel.transform, "RESTART SCENE", new Vector2(0f, -50f), new Vector2(280f, 48f), GamoraPalette.HudBarBg, RetryScene);
             CreateButton(_pausePanel.transform, "MAIN MENU", new Vector2(0f, -110f), new Vector2(280f, 48f), GamoraPalette.HealthRed, ReturnToMainMenu);
+            CreateButton(_pausePanel.transform, "FULLSCREEN [F11]", new Vector2(0f, -170f), new Vector2(280f, 48f), GamoraPalette.HudBarBg, DisplayMode.Toggle);
             _pausePanel.SetActive(false);
 
             // Controls Modal

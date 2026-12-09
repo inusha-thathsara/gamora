@@ -52,7 +52,7 @@ namespace Gamora.Madusha
         void Update()
         {
             AnimateSignal();
-            if (_busy || _menuGroup == null || _menuGroup.alpha < 0.5f) return;
+            if (_busy || _menuGroup == null) return;
             var kb = Keyboard.current; var mouse = Mouse.current;
 
             if (_controlsGroup.alpha > 0.5f)
@@ -61,6 +61,7 @@ namespace Gamora.Madusha
                     (mouse != null && mouse.leftButton.wasPressedThisFrame)) StartCoroutine(ShowControls(false));
                 return;
             }
+            if (_menuGroup.alpha < 0.5f) return;
             int prev = _sel;
             if (kb != null)
             {
@@ -232,6 +233,7 @@ namespace Gamora.Madusha
             }
             AddItem(menu.transform, "NEW GAME", NewGame, idx++);
             AddItem(menu.transform, "CONTROLS", () => StartCoroutine(ShowControls(true)), idx++);
+            AddItem(menu.transform, "FULLSCREEN [F11]", DisplayMode.Toggle, idx++);
             AddItem(menu.transform, "QUIT", Quit, idx++);
             var hint = MadushaUI.Text(menu.transform, new Vector2(0f, -0.18f), new Vector2(1f, -0.04f), 17, MadushaUI.Muted, FontStyles.Normal, TextAlignmentOptions.Left);
             hint.text = MadushaUI.Keys("[W] [S]  choose      [Enter]  select");
@@ -248,9 +250,10 @@ namespace Gamora.Madusha
 
         void AddItem(Transform parent, string label, System.Action action, int index, string chapter = null)
         {
-            float top = 1f - index * 0.25f;
+            float rowHeight = GameSave.HasSave ? 0.20f : 0.25f;
+            float top = 1f - index * rowHeight;
             var g = new GameObject(label, typeof(RectTransform)); g.transform.SetParent(parent, false);
-            var r = MadushaUI.Rect(g, new Vector2(0f, top - 0.23f), new Vector2(1f, top));
+            var r = MadushaUI.Rect(g, new Vector2(0f, top - rowHeight + 0.02f), new Vector2(1f, top));
             var t = MadushaUI.Text(g.transform, Vector2.zero, Vector2.one, 38, new Color(0.86f, 0.84f, 0.78f, 0.75f), FontStyles.Bold, TextAlignmentOptions.Left);
             t.characterSpacing = 14f; t.text = chapter == null ? label : $"{label}  <size=55%><color=#C8B58A>-  {chapter}</color></size>";
             var dash = MadushaUI.Line(g.transform, new Vector2(-0.02f, 0.47f), new Vector2(0.035f, 0.53f), new Color(MadushaUI.Gold.r, MadushaUI.Gold.g, MadushaUI.Gold.b, 0f));
