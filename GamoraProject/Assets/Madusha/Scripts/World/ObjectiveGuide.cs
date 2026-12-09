@@ -148,13 +148,11 @@ namespace Gamora.Madusha
                         TowerRepairStep.FixShortCircuit => TowerDeviceType.BreakerBox,
                         _ => TowerDeviceType.RadioConsole,
                     };
-                    text = ctrl.CurrentStep switch
+                    text = want switch
                     {
-                        TowerRepairStep.RefuelGenerator => "Generator - pour in the fuel",
-                        TowerRepairStep.ConnectPowerCable => "Generator - splice in the cable",
-                        TowerRepairStep.FixShortCircuit => "Breaker box - isolate, change the fuse",
-                        TowerRepairStep.TuneFrequency => "Radio console - tune 142.8",
-                        _ => "Radio console - press the red button",
+                        TowerDeviceType.Generator => "Generator",
+                        TowerDeviceType.BreakerBox => "Breaker box",
+                        _ => "Radio console",
                     };
                     foreach (var dev in FindObjectsByType<TowerStepInteractable>())
                         if (DeviceType(dev) == want) return dev.transform;

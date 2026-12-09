@@ -12,6 +12,7 @@ namespace Gamora.Madusha
     /// [A]/[D] or the arrow keys nudge the dial (hold to move faster), the dial "pulls in" when you get close
     /// to the rescue frequency, and [Enter] confirms once the signal is locked. A small hint shows the keys.
     /// </summary>
+    [DefaultExecutionOrder(100)]
     public class TunerAssist : MonoBehaviour
     {
         TowerRepairController _ctrl; GameObject _tunerPanel; Slider _slider; Button _confirm; float _held; TextMeshProUGUI _hint; CanvasGroup _group;
@@ -59,26 +60,15 @@ namespace Gamora.Madusha
             var to = p - cam.transform.position;
             if (to.magnitude > 3.8f || Vector3.Angle(cam.transform.forward, to) > 50f) return false;
             var current = _interactor != null && CurrentField != null ? CurrentField.GetValue(_interactor) as Object : null;
+            if (current != null) return false; // The regular interaction HUD already supplies the prompt.
             _hint.text = MadushaUI.Keys("[E] " + (PromptOverride?.Invoke() ?? dev.PromptText));
             var kb = Keyboard.current;
             if (kb != null && kb.eKey.wasPressedThisFrame && !(MadushaScreenFX.Exists && MadushaScreenFX.I.NoteBlocksInteract))
             {
-                var inv = FindAnyObjectByType<Gamora.Inventory.Inventory>();
-                Debug.Log($"[Madusha] Tower [E]: step={_ctrl.CurrentStep}, near={dev.name}, team look-at={(current != null ? ((Component)current).name : "nothing")}, " +
-                          $"fuel={(inv != null ? inv.GetCount("fuel") : -1)}/{Gamora.Core.QuestState.HasFuel}, cable={(inv != null ? inv.GetCount("power_cable") : -1)}/{Gamora.Core.QuestState.HasPowerCable}, fuse={(inv != null ? inv.GetCount("fuse") : -1)}/{Gamora.Core.QuestState.HasFuse}");
-                StartCoroutine(UseNextFrame(dev, _ctrl.CurrentStep));
+                var who = _interactor != null ? _interactor.gameObject : _fpc.gameObject;
+                if (current == null && !(Override != null && Override(dev, who))) dev.Interact(who);   // our repair screens take [E] first
             }
             return true;
-        }
-
-        // one frame later, so the team's own [E] (on whatever else it was pointing at) can't overwrite the result
-        System.Collections.IEnumerator UseNextFrame(TowerStepInteractable dev, TowerRepairStep before)
-        {
-            yield return null;
-            if (_ctrl.CurrentStep != before) yield break;                            // the team's own [E] already did it
-            if (Override != null && Override(dev, _interactor != null ? _interactor.gameObject : _fpc.gameObject)) yield break;   // our repair screen handles it
-            dev.Interact(_interactor != null ? _interactor.gameObject : _fpc.gameObject);
-            Debug.Log($"[Madusha] Tower [E] backup used on {dev.name}: step is now {_ctrl.CurrentStep}");
         }
 
         static readonly FieldInfo DeviceField = typeof(TowerStepInteractable).GetField("deviceType", BindingFlags.Instance | BindingFlags.NonPublic);

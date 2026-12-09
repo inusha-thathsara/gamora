@@ -123,12 +123,19 @@ namespace Gamora.UI
             if (kb.escapeKey.wasPressedThisFrame)
             {
                 if (_backpackOpen) ToggleBackpack(false);
+                else if (_controlsPanel.activeSelf) ShowControls(false);
                 else TogglePause(!_isPaused);
             }
             else if (!_isPaused && (kb.tabKey.wasPressedThisFrame || kb.iKey.wasPressedThisFrame))
             {
                 ToggleBackpack(!_backpackOpen);
             }
+        }
+
+        void ShowControls(bool show)
+        {
+            _pausePanel.SetActive(!show);
+            _controlsPanel.SetActive(show);
         }
 
         public void TogglePause(bool pause)
@@ -276,7 +283,7 @@ namespace Gamora.UI
             CreateButton(_pausePanel.transform, "RESUME", new Vector2(0f, 70f), new Vector2(280f, 48f), GamoraPalette.HungerGreen, () => TogglePause(false));
             CreateButton(_pausePanel.transform, "CONTROLS", new Vector2(0f, 10f), new Vector2(280f, 48f), GamoraPalette.HudBarBg, () =>
             {
-                if (_controlsPanel != null) _controlsPanel.SetActive(true);
+                ShowControls(true);
             });
             CreateButton(_pausePanel.transform, "RESTART SCENE", new Vector2(0f, -50f), new Vector2(280f, 48f), GamoraPalette.HudBarBg, RetryScene);
             CreateButton(_pausePanel.transform, "MAIN MENU", new Vector2(0f, -110f), new Vector2(280f, 48f), GamoraPalette.HealthRed, ReturnToMainMenu);
@@ -294,7 +301,8 @@ namespace Gamora.UI
                 "1 / 2 / 3 / 4  —  Bandage / Med Pack / Energy Drink / Feast\n" +
                 "Esc  —  Pause Menu",
                 new Vector2(0f, 10f), new Vector2(500f, 250f), 18, GamoraPalette.HudText, false);
-            CreateButton(_controlsPanel.transform, "BACK", new Vector2(0f, -158f), new Vector2(200f, 44f), GamoraPalette.HudBarBg, () => _controlsPanel.SetActive(false));
+            CreateButton(_controlsPanel.transform, "BACK [ESC]", new Vector2(-110f, -158f), new Vector2(200f, 44f), GamoraPalette.HudBarBg, () => ShowControls(false));
+            CreateButton(_controlsPanel.transform, "RESUME GAME", new Vector2(110f, -158f), new Vector2(200f, 44f), GamoraPalette.HungerGreen, () => TogglePause(false));
             _controlsPanel.SetActive(false);
 
             // Backpack / Inventory Overview Modal ([Tab] / [I])
