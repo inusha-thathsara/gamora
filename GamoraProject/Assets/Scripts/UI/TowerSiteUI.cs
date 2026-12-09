@@ -120,11 +120,11 @@ namespace Gamora.UI
             if (objectiveText == null) return;
             objectiveText.text = step switch
             {
-                TowerRepairStep.RefuelGenerator   => "OBJECTIVE (1/5)\nRefuel the Diesel Generator\n<size=14><color=#B6C2C4>Approach the olive Generator and press [E]</color></size>",
-                TowerRepairStep.ConnectPowerCable => "OBJECTIVE (2/5)\nConnect the Official Power Cable\n<size=14><color=#B6C2C4>Interact with the Generator [E] to link power</color></size>",
-                TowerRepairStep.FixShortCircuit   => "OBJECTIVE (3/5)\nFix Short Circuit with the Fuse\n<size=14><color=#B6C2C4>Insert Fuse at the sparking Breaker Box [E]</color></size>",
-                TowerRepairStep.TuneFrequency     => "OBJECTIVE (4/5)\nTune Military Radio to 142.8 MHz\n<size=14><color=#B6C2C4>Use the Radio Control Console [E]</color></size>",
-                TowerRepairStep.ActivateTower     => "OBJECTIVE (5/5)\nActivate Distress Tower\n<size=14><color=#B6C2C4>Press the red Activation Button on the Console [E]</color></size>",
+                TowerRepairStep.RefuelGenerator   => "OBJECTIVE (1/5)\nRefuel the Diesel Generator",
+                TowerRepairStep.ConnectPowerCable => "OBJECTIVE (2/5)\nConnect the Official Power Cable",
+                TowerRepairStep.FixShortCircuit   => "OBJECTIVE (3/5)\nFix Short Circuit with the Fuse",
+                TowerRepairStep.TuneFrequency     => "OBJECTIVE (4/5)\nTune Military Radio to 142.8 MHz",
+                TowerRepairStep.ActivateTower     => "OBJECTIVE (5/5)\nActivate Distress Tower",
                 _                                 => "SIGNAL TRANSMITTED!\nSprint down the south trail to Army Camp Helipad!"
             };
         }
