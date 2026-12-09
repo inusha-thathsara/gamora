@@ -57,6 +57,7 @@ namespace Gamora.UI
             {
                 finale.OnFinaleStateChanged += HandleFinaleChanged;
                 finale.OnTimerUpdated += HandleTimer;
+                finale.OnBoarding += HandleBoarding;
                 finale.OnEscaped += HandleEscaped;
                 finale.OnExtractionFailed += HandleFailed;
             }
@@ -73,6 +74,7 @@ namespace Gamora.UI
             {
                 finale.OnFinaleStateChanged -= HandleFinaleChanged;
                 finale.OnTimerUpdated -= HandleTimer;
+                finale.OnBoarding -= HandleBoarding;
                 finale.OnEscaped -= HandleEscaped;
                 finale.OnExtractionFailed -= HandleFailed;
             }
@@ -93,6 +95,12 @@ namespace Gamora.UI
             stormText.text = finale != null && finale.HelicopterLanded
                 ? "RESCUE HELICOPTER ON HELIPAD — BOARD NOW!"
                 : $"STORM EXTRACTION INBOUND  |  {secs}s  — REACH THE HELIPAD";
+        }
+
+        void HandleBoarding()
+        {
+            if (stormBanner != null) stormBanner.SetActive(false);
+            if (objectiveText != null) objectiveText.text = "EXTRACTION\nRescue helicopter departing";
         }
 
         void HandleEscaped()

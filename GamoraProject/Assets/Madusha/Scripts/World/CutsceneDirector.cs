@@ -58,7 +58,7 @@ namespace Gamora.Madusha
 
             if (_first && !beachStart && !_skip) yield return Part(EstablishingShot());
             if (_first && _scene == "Jungle" && !_skip) yield return Part(MonkeyReveal());
-            else if (!_first && StoryLines.Has("return_" + _scene)) Say("return_" + _scene);
+            else if (!_first && _scene == "ArmyCamp") Say(CampArrivalLine());
 
             Cleanup();
             Destroy(_skipHint.canvas.gameObject);
@@ -144,6 +144,8 @@ namespace Gamora.Madusha
             foreach (Transform t in transform) if (t.name == "JourneyMap") Destroy(t.gameObject);
         }
 
+        static string CampArrivalLine() => QuestState.TowerActivated ? "return_ArmyCamp" : "arrive_ArmyCamp";
+
         void Say(string key) { var l = StoryLines.Get(key); MadushaVoice.I.SayNow(key, l.speaker, l.text); }
 
         void HideHud(bool hide)
@@ -189,7 +191,7 @@ namespace Gamora.Madusha
             var cam = CineCam(); var ct = cam.transform;
             var lookAt = target + Vector3.down * 0.5f;
             ct.SetPositionAndRotation(start, Quaternion.LookRotation(lookAt - start));
-            string key = "arrive_" + _scene;
+            string key = _scene == "ArmyCamp" ? CampArrivalLine() : "arrive_" + _scene;
             float secs = Mathf.Max(7f, StoryLines.Has(key) ? MadushaVoice.Duration(key, StoryLines.Get(key).text) + 1.5f : 7f);
             var fx = MadushaScreenFX.I;
             StartCoroutine(fx.FadeTo(0f, 1.2f));

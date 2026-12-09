@@ -40,6 +40,8 @@ namespace Gamora.Cutscenes
         public event Action OnExtractionFailed;
 
         HelicopterBoardTrigger _boardTrigger;
+        bool _boarding;
+        public event Action OnBoarding;
         float _nextLightningTime;
 
         void Awake()
@@ -83,7 +85,7 @@ namespace Gamora.Cutscenes
             if (tailRotorPivot != null)
                 tailRotorPivot.Rotate(1450f * Time.deltaTime, 0f, 0f, Space.Self);
 
-            if (QuestState.Escaped || ExtractionFailed) return;
+            if (_boarding || QuestState.Escaped || ExtractionFailed) return;
 
             if (!HelicopterLanded)
             {
@@ -136,17 +138,60 @@ namespace Gamora.Cutscenes
 
         public void BoardAndEscape()
         {
-            if (!HelicopterLanded || QuestState.Escaped) return;
+            if (!HelicopterLanded || _boarding || ExtractionFailed || QuestState.Escaped) return;
+            var passenger = FindAnyObjectByType<FirstPersonController>();
+            var camera = Camera.main;
+            if (passenger == null || camera == null || !camera.transform.IsChildOf(passenger.transform)) return;
+
+            _boarding = true;
+            var menus = FindAnyObjectByType<Gamora.UI.GameFlowOverlay>();
+            if (menus != null) menus.enabled = false;
+            if (passenger.TryGetComponent<PlayerStats>(out var stats)) stats.enabled = false;
+            passenger.enabled = false;
+            if (passenger.TryGetComponent<CharacterController>(out var body)) body.enabled = false;
+            _boardTrigger?.SetReady(false, this);
+            OnBoarding?.Invoke();
+            StartCoroutine(BoardingFlight(passenger.transform, camera.transform));
+        }
+
+        IEnumerator BoardingFlight(Transform player, Transform eye)
+        {
+            var ship = helicopterRoot.transform;
+            float side = ship.InverseTransformPoint(player.position).x >= 0f ? 1f : -1f;
+            Vector3 outside = ship.TransformPoint(new Vector3(side * 2.65f, 1.75f, 0f));
+            Vector3 seat = ship.TransformPoint(new Vector3(-side * 0.35f, 1.98f, 0f));
+            Quaternion inward = Quaternion.LookRotation(-side * ship.right);
+            Quaternion lookout = Quaternion.LookRotation(side * ship.right + 0.22f * ship.forward - 0.18f * ship.up);
+
+            // Clear the nose or tail before moving alongside the open cabin.
+            Vector3 clearance = eye.position;
+            clearance += ship.right * Vector3.Dot(outside - clearance, ship.right);
+            yield return MovePassenger(clearance, inward, 0.65f);
+            yield return MovePassenger(outside, inward, 0.85f);
+            yield return MovePassenger(seat, inward, 0.95f);
+            player.SetParent(ship, true);
+            yield return MovePassenger(seat, lookout, 0.95f);
+            yield return TakeoffRoutine();
+
             QuestState.Escaped = true;
             QuestState.NotifyChanged();
-            OnEscaped?.Invoke();
-
-            var fpc = FindAnyObjectByType<FirstPersonController>();
-            if (fpc != null) fpc.enabled = false;
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
+            OnEscaped?.Invoke();
 
-            StartCoroutine(TakeoffRoutine());
+            IEnumerator MovePassenger(Vector3 destination, Quaternion facing, float duration)
+            {
+                Vector3 start = eye.position;
+                Quaternion rotation = eye.rotation;
+                for (float t = 0f; t < duration;)
+                {
+                    t += Time.deltaTime;
+                    float u = Mathf.SmoothStep(0f, 1f, t / duration);
+                    eye.rotation = Quaternion.Slerp(rotation, facing, u);
+                    player.position += Vector3.Lerp(start, destination, u) - eye.position;
+                    yield return null;
+                }
+            }
         }
 
         IEnumerator DescendRoutine()
@@ -191,7 +236,10 @@ namespace Gamora.Cutscenes
             {
                 t += Time.deltaTime;
                 float u = Mathf.Clamp01(t / 6f);
-                helicopterRoot.transform.position = Vector3.Lerp(start, end, u * u);
+                float climb = Mathf.SmoothStep(0f, 1f, u);
+                float forward = u * u;
+                helicopterRoot.transform.position = start + Vector3.Scale(end - start, new Vector3(forward, climb, forward));
+                helicopterRoot.transform.rotation = Quaternion.Euler(5f * climb, -22f - 14f * climb, 4f * Mathf.Sin(u * Mathf.PI));
                 yield return null;
             }
         }

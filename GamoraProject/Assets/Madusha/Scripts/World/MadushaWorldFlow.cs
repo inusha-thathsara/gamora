@@ -74,6 +74,7 @@ namespace Gamora.Madusha
                 }
             }
             DressingGrounding.GroundScatter(gameObject.scene, dressingRoot);
+            if (sceneName == "Beach") gameObject.AddComponent<BeachOcean>();
 
             if (Profile != null) ApplyLook(Profile);
             CinematicLook.Apply(Profile);
@@ -105,6 +106,17 @@ namespace Gamora.Madusha
                 bool firstVisit = Visited.Add(sceneName);
                 // prologue / journey map / establishing shot, then the wake-up (first visit) or walk-in (coming back)
                 gameObject.AddComponent<CutsceneDirector>().Begin(fpc, Profile, sceneName, prevScene, firstVisit);
+            }
+
+            if (sceneName == "Beach") gameObject.AddComponent<OffshoreMist>();
+            if (sceneName == "Jungle") gameObject.AddComponent<JungleEdgeMist>();
+            if (sceneName == "ArmyCamp")
+            {
+                var headlands = Instantiate(Resources.Load<GameObject>(Folder + "CampHeadlands"), Vector3.zero, Quaternion.identity, transform);
+                var rocks = Resources.Load<GameObject>(Folder + "Prologue_Rocks");
+                var rockMaterial = rocks.GetComponentInChildren<MeshRenderer>(true).sharedMaterial;
+                foreach (var surface in headlands.GetComponentsInChildren<MeshRenderer>())
+                    surface.sharedMaterial = rockMaterial;
             }
 
             // next-step marker, easier radio tuner, camp life, and the save for the main menu's CONTINUE
