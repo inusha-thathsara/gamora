@@ -41,7 +41,7 @@ namespace Gamora.Madusha
                 if (n == 0) Note(table.position + Vector3.up * 0.02f, tent.rotation, "Supply log - Cpl. Silva",
                     "Day 12.\nThe last fuel can and the spare power cable are locked in the SUPPLY SHED, across the rope bridge.\n\nThe relay tower on the summit needs both.\nIf anyone reads this: the trail north goes up to the tower.");
                 else if (n == 1) Note(table.position + Vector3.up * 0.02f, tent.rotation, "Tower repair card",
-                    "RELAY TOWER - RESTART ORDER\n\n1. Fuel the generator\n2. Plug the power cable into the generator\n3. Replace the blown fuse in the breaker box\n4. Tune the radio console to 142.8 MHz\n5. Press the red button and SEND\n\nThen get to the helipad. They will come.");
+                    "RELAY TOWER - RESTART ORDER\n\n1. Fuel the generator\n2. Splice the power cable onto its terminal block\n   (colours on the sticker), then pull-start it\n3. Breaker box: MAIN OFF first! Then swap the blown fuse\n4. Match the Rescue Band wave on the radio console\n   (the card is in the radio shack)\n5. Press the red button and SEND\n\nThen get to the helipad. They will come.");
                 n++;
             }
             var first = tents.GetChild(0);
@@ -57,11 +57,11 @@ namespace Gamora.Madusha
             var p = fpc.transform.position + fpc.transform.forward * 3f + fpc.transform.right * 1.5f;
             if (!Physics.Raycast(p + Vector3.up * 4f, Vector3.down, out var g, 10f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) return;
             Note(g.point + Vector3.up * 0.02f, Quaternion.Euler(0f, fpc.transform.eulerAngles.y, 0f), "Tower repair card",
-                "RELAY TOWER - RESTART ORDER\n\n1. Fuel the generator\n2. Plug the power cable into the generator\n3. Replace the blown fuse in the breaker box\n4. Tune the radio console to 142.8 MHz\n5. Press the red button and SEND\n\nFollow the gold marker - [G] hides it.");
+                "RELAY TOWER - RESTART ORDER\n\n1. Fuel the generator\n2. Splice the power cable onto its terminal block\n   (colours on the sticker), then pull-start it\n3. Breaker box: MAIN OFF first! Then swap the blown fuse\n4. Match the Rescue Band wave on the radio console\n   (the card is in the radio shack)\n5. Press the red button and SEND\n\nFollow the gold marker - [G] hides it.");
         }
 
         // ---------- helpers ----------
-        static void Note(Vector3 pos, Quaternion rot, string title, string body)
+        public static GameObject Note(Vector3 pos, Quaternion rot, string title, string body)
         {
             var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
             go.name = "SoldierNote";
@@ -73,6 +73,7 @@ namespace Gamora.Madusha
             var note = go.AddComponent<NotePickup>(); note.title = title; note.body = body;
             var lg = new GameObject("Glow"); lg.transform.SetParent(go.transform, false); lg.transform.position = pos + Vector3.up * 0.5f;
             var l = lg.AddComponent<Light>(); l.type = LightType.Point; l.color = new Color(1f, 0.85f, 0.55f); l.range = 1.6f; l.intensity = 0.8f; l.shadows = LightShadows.None;
+            return go;
         }
 
         void Campfire(Vector3 at)

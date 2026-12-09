@@ -33,6 +33,10 @@ namespace Gamora.Madusha
             _hint = MadushaUI.Text(canvas.transform, new Vector2(0.2f, 0.065f), new Vector2(0.8f, 0.125f), 22, MadushaUI.Cream);
         }
 
+        /// <summary>Set by TowerStory: our repair screens (cable splice, breaker box) take the [E] first. Returns true when handled.</summary>
+        public static System.Func<TowerStepInteractable, GameObject, bool> Override;
+        public static System.Func<string> PromptOverride;
+
         static readonly FieldInfo CurrentField = typeof(Gamora.Player.Interactor).GetField("_current", BindingFlags.Instance | BindingFlags.NonPublic);
         Gamora.Player.Interactor _interactor; Gamora.Player.FirstPersonController _fpc;
 
@@ -55,7 +59,7 @@ namespace Gamora.Madusha
             var to = p - cam.transform.position;
             if (to.magnitude > 3.8f || Vector3.Angle(cam.transform.forward, to) > 50f) return false;
             var current = _interactor != null && CurrentField != null ? CurrentField.GetValue(_interactor) as Object : null;
-            _hint.text = MadushaUI.Keys("[E] " + dev.PromptText);
+            _hint.text = MadushaUI.Keys("[E] " + (PromptOverride?.Invoke() ?? dev.PromptText));
             var kb = Keyboard.current;
             if (kb != null && kb.eKey.wasPressedThisFrame && !(MadushaScreenFX.Exists && MadushaScreenFX.I.NoteBlocksInteract))
             {
@@ -72,6 +76,7 @@ namespace Gamora.Madusha
         {
             yield return null;
             if (_ctrl.CurrentStep != before) yield break;                            // the team's own [E] already did it
+            if (Override != null && Override(dev, _interactor != null ? _interactor.gameObject : _fpc.gameObject)) yield break;   // our repair screen handles it
             dev.Interact(_interactor != null ? _interactor.gameObject : _fpc.gameObject);
             Debug.Log($"[Madusha] Tower [E] backup used on {dev.name}: step is now {_ctrl.CurrentStep}");
         }

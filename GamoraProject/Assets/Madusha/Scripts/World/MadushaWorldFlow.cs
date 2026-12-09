@@ -126,6 +126,11 @@ namespace Gamora.Madusha
             gameObject.AddComponent<VitalsGuard>();
             CampLife.Add(sceneName);
             if (sceneName == "Beach" || !string.IsNullOrEmpty(prevScene)) GameSave.OnSceneStarted(sceneName, Visited);   // (pressing Play inside a later scene for testing is not saved)
+
+            // the last chapters: breathing / cold / falls everywhere, the tower story, the rescue and the ending
+            gameObject.AddComponent<SurvivalFX>();
+            if (sceneName == "TowerSite") gameObject.AddComponent<TowerStory>();
+            if (sceneName == "ArmyCamp") { RescueFlow.Begin(gameObject); gameObject.AddComponent<CampSearch>(); }
         }
 
         static void ApplyLook(SceneLookProfile p)

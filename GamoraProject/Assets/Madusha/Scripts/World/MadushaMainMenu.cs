@@ -183,9 +183,8 @@ namespace Gamora.Madusha
             _canvas = MadushaUI.MakeCanvas(transform, "LastSignalMenu", 540);
             var root = _canvas.transform;
             // the place you reached last time, slowly drifting (falls back to the team's beach scene behind it)
-            if (GameSave.HasSave)
             {
-                var shot = GameSave.LoadShot();
+                var shot = GameSave.LoadShot();                            // (after the ending it's the dawn over the sea)
                 if (shot != null)
                 {
                     var bg = new GameObject("LastPlace", typeof(RectTransform), typeof(RawImage)); bg.transform.SetParent(root, false);

@@ -78,6 +78,8 @@ namespace Gamora.Madusha
             }
         }
 
+        public static void CaptureNow() => Capture();
+
         static void Capture()
         {
             var cam = Camera.main;
