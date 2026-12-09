@@ -61,7 +61,6 @@ gamora/
 │   │   └── Settings/        # URP assets & BeachVolumeProfile.asset
 ├── BlenderModels/           # Source .blend files & Python generator scripts
 ├── Images/ & Vids/          # Concept art and reference videos
-├── docs/                    # Progression flow & 10-day implementation plan
 └── recipes.json             # Master crafting recipe definitions
 ```
 
@@ -72,9 +71,3 @@ gamora/
 ### Git Branching
 - **`main`**: Clean Unity project scaffold only.
 - **Feature branches** (e.g., `feat/vertical-slice-and-beach`, `feat/army-camp`, `feat/props`): Do all work on branches and open PRs when ready to merge.
-
-### Blender → Unity Export Checklist (for 3D Modelers)
-1. **Scale:** Model in real-world **meters** (`1 Blender unit = 1m`, e.g., bandage ~`0.15m`, fuel can ~`0.4m`).
-2. **Shading:** Use **Flat Shading** (`Shade Flat`) to match the project's low-poly art style.
-3. **Origin / Pivot:** Place prop origins at the **bottom center** so items sit flush on ground/tables in Unity.
-4. **Export:** Run `Ctrl + A → All Transforms`, then export `.fbx` with **Apply Transform** enabled (`axis_forward='-Z'`, `axis_up='Y'`).
