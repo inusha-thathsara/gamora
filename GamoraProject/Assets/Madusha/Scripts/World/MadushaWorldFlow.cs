@@ -121,8 +121,11 @@ namespace Gamora.Madusha
 
             // next-step marker, easier radio tuner, camp life, and the save for the main menu's CONTINUE
             if (sceneName == "Beach" || sceneName == "ArmyCamp" || sceneName == "TowerSite") gameObject.AddComponent<ObjectiveGuide>();
-            if (sceneName == "TowerSite") gameObject.AddComponent<TunerAssist>();
-            gameObject.AddComponent<PauseMenuFix>();
+            if (sceneName == "TowerSite")
+            {
+                gameObject.AddComponent<TunerAssist>();
+                gameObject.AddComponent<TowerVista>();
+            }
             gameObject.AddComponent<VitalsGuard>();
             CampLife.Add(sceneName);
             if (sceneName == "Beach" || !string.IsNullOrEmpty(prevScene)) GameSave.OnSceneStarted(sceneName, Visited);   // (pressing Play inside a later scene for testing is not saved)

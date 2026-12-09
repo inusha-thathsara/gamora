@@ -81,7 +81,7 @@ namespace Gamora.World
         {
             return (device, CurrentStep) switch
             {
-                (TowerDeviceType.Generator, TowerRepairStep.RefuelGenerator)     => "Refuel Diesel Generator (Fuel Can)",
+                (TowerDeviceType.Generator, TowerRepairStep.RefuelGenerator)     => "Hold E until the tank is full",
                 (TowerDeviceType.Generator, TowerRepairStep.ConnectPowerCable)   => "Connect Official Power Cable",
                 (TowerDeviceType.BreakerBox, TowerRepairStep.FixShortCircuit)    => "Insert Fuse — Fix Short Circuit",
                 (TowerDeviceType.RadioConsole, TowerRepairStep.TuneFrequency)    => "Tune Rescue Frequency (Military Radio)",
@@ -114,7 +114,7 @@ namespace Gamora.World
                             return;
                         }
                         inv.Remove("fuel", 1);
-                        AdvanceStep(TowerRepairStep.ConnectPowerCable, "Generator refueled! Now connect the Power Cable.");
+                        AdvanceStep(TowerRepairStep.ConnectPowerCable, "Generator refueled. Release E, then press E to connect the power cable.");
                     }
                     else if (CurrentStep == TowerRepairStep.ConnectPowerCable)
                     {
