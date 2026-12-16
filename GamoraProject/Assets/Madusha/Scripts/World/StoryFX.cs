@@ -53,6 +53,10 @@ namespace Gamora.Madusha
         }
         public static void Show(List<Canvas> list) { if (list != null) foreach (var c in list) if (c != null) c.enabled = true; }
 
+        /// <summary>Call when one of our screens used [Esc] to close itself, so the team's pause menu (which reads the
+        /// same key press) is shut again instead of popping up over the game.</summary>
+        public static void SwallowEscape() { EscGuard.Arm(); }
+
         public static Camera CineCam(string name = "StoryCamera")
         {
             var g = new GameObject(name); var cam = g.AddComponent<Camera>();
@@ -301,6 +305,29 @@ namespace Gamora.Madusha
             var s = Stats(); if (s == null || s.IsDead) return;
             s.TakeDamage(dmg);
             MadushaScreenFX.I.HurtFlash();
+        }
+    }
+
+    /// <summary>Closes the team's pause menu if it opened on the same [Esc] that closed one of our screens.</summary>
+    public class EscGuard : MonoBehaviour
+    {
+        static EscGuard _i; int _until;
+        static readonly System.Reflection.FieldInfo Paused = typeof(Gamora.UI.GameFlowOverlay).GetField("_isPaused", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+        public static void Arm()
+        {
+            if (_i == null) { var g = new GameObject("EscGuard"); DontDestroyOnLoad(g); _i = g.AddComponent<EscGuard>(); }
+            _i._until = Time.frameCount + 2;
+        }
+        void LateUpdate()
+        {
+            if (Time.frameCount > _until) return;
+            var o = FindAnyObjectByType<Gamora.UI.GameFlowOverlay>();
+            if (o != null && Paused != null && (bool)Paused.GetValue(o))
+            {
+                o.TogglePause(false);
+                // our screen just closed - keep the cursor the way the game wants it
+                Cursor.lockState = CursorLockMode.Locked; Cursor.visible = false;
+            }
         }
     }
 }

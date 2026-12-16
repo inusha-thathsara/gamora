@@ -29,7 +29,7 @@ namespace Gamora.Madusha
         static readonly Color FogNight = new Color(0.008f, 0.01f, 0.014f);
         const float DenNight = 0.045f;
 
-        FirstPersonController _fpc; PlayerStats _stats; PlayerEquipment _eq; CampWalker _walker;
+        FirstPersonController _fpc; PlayerStats _stats; PlayerEquipment _eq; CampWalker _walker; Watchers _watchers;
         bool _dark, _firstHunt = true; float _darkK, _nextHunt = float.MaxValue;
         Color _amb0, _fog0; float _den0, _refl0; UnityEngine.Rendering.AmbientMode _ambMode0;
         readonly List<(Light l, float i)> _dimmed = new();
@@ -45,10 +45,12 @@ namespace Gamora.Madusha
             _stats = FindAnyObjectByType<PlayerStats>();
             _eq = FindAnyObjectByType<PlayerEquipment>();
             _walker = CampWalker.Make();
-            _walker.Done = () => _nextHunt = Time.time + (HoldOut ? Random.Range(5f, 8f) : Random.Range(9f, 15f));
+            _walker.Done = () => _nextHunt = Time.time + (HoldOut ? Random.Range(3.5f, 6f) : Random.Range(6f, 10f));
             PlaceBatteries();
+            foreach (var n in new[] { "holdout_music", "ending_music" }) { var c = StoryFX.Sfx(n); if (c != null) c.LoadAudioData(); }   // no load stall later
             StartCoroutine(GoDark());
-            _nextHunt = Time.time + 15f;
+            _nextHunt = Time.time + 12f;
+            _watchers = Watchers.Spawn(transform, 5);
         }
 
         // ---------------- darkness ----------------
@@ -93,6 +95,7 @@ namespace Gamora.Madusha
         {
             HoldOut = false; _dark = false; _nextHunt = float.MaxValue;
             if (_walker != null) _walker.Abort();
+            if (_watchers != null) _watchers.gameObject.SetActive(false);
             foreach (var (l, i) in _dimmed) if (l != null) l.intensity = i;
             RenderSettings.ambientMode = _ambMode0; RenderSettings.ambientLight = Color.Lerp(_amb0, AmbNight, 0.5f);
             RenderSettings.reflectionIntensity = _refl0;
@@ -180,6 +183,7 @@ namespace Gamora.Madusha
             foreach (var b in Batteries)
             {
                 if (b == null || b.Taken) continue;
+                if (HoldOut && RescueFlow.Flares.Count > 0 && (b.transform.position - RescueFlow.Flares[0].position).magnitude > 30f) continue;
                 float d = (b.transform.position - me).sqrMagnitude; if (d < bd) { bd = d; best = b.transform; }
             }
             return best;
@@ -229,7 +233,7 @@ namespace Gamora.Madusha
     {
         public bool Active { get; private set; }
         public System.Action Done;
-        public float speed = 5.4f;
+        public float speed = 6.2f;
         const float BurnNeeded = 1.5f;
 
         Renderer[] _rends; Material _skin; Light _eyes; AudioSource _steps; ParticleSystem _smoke;
@@ -280,7 +284,16 @@ namespace Gamora.Madusha
                 if (w._skin != null) w._mats.Add(w._skin);
             }
             var lg = new GameObject("Eyes"); lg.transform.SetParent(root.transform, false); lg.transform.localPosition = new Vector3(0f, headY, 0.4f);
-            w._eyes = lg.AddComponent<Light>(); w._eyes.type = LightType.Point; w._eyes.range = 2.5f; w._eyes.intensity = 1.2f; w._eyes.color = new Color(1f, 0.15f, 0.1f); w._eyes.shadows = LightShadows.None;
+            w._eyes = lg.AddComponent<Light>(); w._eyes.type = LightType.Point; w._eyes.range = 4.5f; w._eyes.intensity = 3f; w._eyes.color = new Color(1f, 0.08f, 0.05f); w._eyes.shadows = LightShadows.None;
+            // two burning red eyes you can see from across the camp
+            var eyeMat = StoryFX.Unlit(new Color(1f, 0.1f, 0.05f) * 4f);
+            for (int e = -1; e <= 1; e += 2)
+            {
+                var ball = GameObject.CreatePrimitive(PrimitiveType.Sphere); Destroy(ball.GetComponent<Collider>());
+                ball.name = "Eye"; ball.transform.SetParent(root.transform, false);
+                ball.transform.localPosition = new Vector3(e * 0.075f, headY + 0.02f, 0.22f); ball.transform.localScale = Vector3.one * 0.065f;
+                var br = ball.GetComponent<Renderer>(); if (eyeMat != null) br.sharedMaterial = eyeMat; br.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
             w._rends = root.GetComponentsInChildren<Renderer>();
             var steps = StoryFX.Sfx("walker_steps");
             if (steps != null) { w._steps = StoryFX.Loop(root, steps, 0f, true); w._steps.minDistance = 3f; w._steps.maxDistance = 35f; w._steps.Pause(); }
@@ -306,6 +319,19 @@ namespace Gamora.Madusha
             if (_rends != null) foreach (var r in _rends) if (r != null) r.enabled = on;
             if (_eyes != null) _eyes.enabled = on;
         }
+
+        /// <summary>For the ending: just stand there, eyes burning, staring at something.</summary>
+        public void Pose(Vector3 at, Vector3 lookAt)
+        {
+            if (_run != null) StopCoroutine(_run); _run = null; Active = false;
+            if (_steps != null) _steps.Pause();
+            transform.position = at;
+            var d = lookAt - at; d.y = 0f; if (d.sqrMagnitude > 0.01f) transform.rotation = Quaternion.LookRotation(d);
+            Show(true);
+            if (_eyes != null) { _eyes.intensity = 5f; _eyes.range = 6f; }
+        }
+
+        public void Vanish() { Show(false); }
 
         public void Hunt(Transform player, PlayerStats stats, PlayerEquipment eq)
         {
@@ -394,7 +420,7 @@ namespace Gamora.Madusha
                 if (Floor(transform.position, out var g)) transform.position = g + Vector3.up * (Mathf.Abs(Mathf.Sin(bob * 1.6f)) * 0.06f);
                 Face();
                 if (_steps != null) _steps.volume = Mathf.MoveTowards(_steps.volume, sp > 0.5f ? 1f : 0f, dt * 4f);
-                if (_eyes != null) _eyes.intensity = 1.2f + Mathf.PerlinNoise(Time.time * 6f, 0f) * 0.8f;
+                if (_eyes != null) _eyes.intensity = 3f + Mathf.PerlinNoise(Time.time * 6f, 0f) * 2f;
 
                 if (dist < 1.4f) { yield return Catch(); break; }
                 if (life > 28f) { yield return Flicker(false); break; }
@@ -417,15 +443,22 @@ namespace Gamora.Madusha
             var shriek = StoryFX.Sfx("walker_shriek");
             if (shriek != null) { StoryFX.OneShotAt(shriek, transform.position + Vector3.up * 2f, 1f); StoryFX.Play2D(shriek, 0.45f); }
             _smoke.Emit(60);
-            if (_eyes != null) { _eyes.color = new Color(1f, 0.55f, 0.2f); _eyes.range = 7f; _eyes.intensity = 6f; }
-            for (float t = 0; t < 0.7f; t += Time.deltaTime)
+            if (_eyes != null) { _eyes.color = new Color(1f, 0.55f, 0.2f); _eyes.range = 9f; _eyes.intensity = 8f; }
+            // it goes up in flames...
+            var blaze = StoryFX.Fire(transform.position, 0.9f, 2.5f, 0f);
+            if (blaze != null) blaze.transform.SetParent(null, true);
+            for (float t = 0; t < 0.9f; t += Time.deltaTime)
             {
-                transform.localScale = new Vector3(1f + t * 0.3f, 1f - t * 0.9f, 1f + t * 0.3f);
-                Glow(new Color(1f, 0.5f, 0.15f) * (4f * (1f - t / 0.7f)));
+                transform.localScale = new Vector3(1f + Mathf.Sin(t * 40f) * 0.04f, 1f - t * 0.15f, 1f + Mathf.Sin(t * 37f) * 0.04f);
+                Glow(new Color(1f, 0.45f, 0.1f) * (2f + t * 5f) * (0.7f + Random.value * 0.6f));
                 yield return null;
             }
+            // ...and bursts
+            var gore = StoryFX.Sfx("walker_gore"); if (gore != null) StoryFX.OneShotAt(gore, transform.position + Vector3.up * 1.5f, 1f);
+            Gore.Burst(transform.position + Vector3.up * 1.3f);
+            StoryFX.Shake(0.25f, 0.4f);
             Show(false); transform.localScale = Vector3.one;
-            if (_eyes != null) { _eyes.color = new Color(1f, 0.15f, 0.1f); _eyes.range = 2.5f; }
+            if (_eyes != null) { _eyes.color = new Color(1f, 0.08f, 0.05f); _eyes.range = 4.5f; }
             Glow(Color.black);
             if (!_burnedOnce) { _burnedOnce = true; MadushaScreenFX.I.Message("It burned away in the light... it'll be back.", 3f); }
         }
@@ -436,12 +469,12 @@ namespace Gamora.Madusha
             var hit = StoryFX.Sfx("walker_hit");
             if (hit != null) AudioSource.PlayClipAtPoint(hit, Camera.main != null ? Camera.main.transform.position : transform.position, 1f);
             _hits++;
-            bool last = _hits >= 3;
-            float dmg = last ? _stats.Health + 1f : Mathf.Min(_stats.MaxHealth * 0.34f, Mathf.Max(1f, _stats.Health - 1f));
+            bool fatal = Random.value < 0.25f;                             // 75% you tear free, 25% it's over
+            float dmg = fatal ? _stats.Health + 1f : Mathf.Min(_stats.MaxHealth * 0.22f, Mathf.Max(1f, _stats.Health - 1f));
             _stats.TakeDamage(dmg);
             MadushaScreenFX.I.HurtFlash();
             StoryFX.Shake(0.6f, 0.6f);
-            if (!last) MadushaScreenFX.I.Message(_hits == 2 ? "It got you again... one more and you're dead." : "It got you! Keep the torch on it!", 2.5f);
+            if (!fatal) MadushaScreenFX.I.Message(_hits == 1 ? "You tore free! Keep the torch on it!" : "You got away... barely. Next time it might not let go.", 2.5f);
             yield return Flicker(false);
         }
 
@@ -509,6 +542,111 @@ namespace Gamora.Madusha
             bool strobe = s < 0.05f || (s > 0.16f && s < 0.21f);
             _strobe.intensity = strobe ? 30f : 0f; if (_strobeBulb != null) _strobeBulb.sharedMaterial = strobe ? _strobeOn : _strobeOff;
             _landing.intensity = Mathf.Lerp(12f, 45f, landingBoost);
+        }
+    }
+
+    /// <summary>A gore burst when the Walker is burned: dark chunks and blood that fall and lie there for a while.</summary>
+    static class Gore
+    {
+        static Material _flesh, _blood;
+        public static void Burst(Vector3 at)
+        {
+            if (_flesh == null) _flesh = StoryFX.Lit(new Color(0.18f, 0.03f, 0.03f));
+            if (_blood == null) _blood = StoryFX.Lit(new Color(0.35f, 0.0f, 0.0f));
+            for (int i = 0; i < 22; i++)
+            {
+                var g = GameObject.CreatePrimitive(i % 3 == 0 ? PrimitiveType.Sphere : PrimitiveType.Cube);
+                g.name = "Gore"; g.layer = 2;
+                g.transform.position = at + Random.insideUnitSphere * 0.4f;
+                g.transform.rotation = Random.rotation;
+                g.transform.localScale = Vector3.one * Random.Range(0.06f, 0.2f) * (i % 3 == 0 ? 0.7f : 1f);
+                var r = g.GetComponent<Renderer>(); var m = i % 2 == 0 ? _flesh : _blood; if (m != null) r.sharedMaterial = m;
+                var rb = g.AddComponent<Rigidbody>(); rb.mass = 0.2f; rb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
+                rb.linearVelocity = (Random.insideUnitSphere * 1.2f + Vector3.up * 0.9f) * Random.Range(3f, 6.5f);
+                rb.angularVelocity = Random.insideUnitSphere * 10f;
+                Object.Destroy(g, Random.Range(7f, 11f));
+            }
+            // a spray of blood and embers
+            var ps = new GameObject("GoreSpray").AddComponent<ParticleSystem>(); ps.transform.position = at;
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var main = ps.main; main.duration = 0.4f; main.loop = false; main.startLifetime = new ParticleSystem.MinMaxCurve(0.6f, 1.4f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(3f, 8f); main.startSize = new ParticleSystem.MinMaxCurve(0.04f, 0.12f);
+            main.startColor = new ParticleSystem.MinMaxGradient(new Color(0.5f, 0f, 0f), new Color(1f, 0.45f, 0.1f));
+            main.gravityModifier = 1.4f; main.simulationSpace = ParticleSystemSimulationSpace.World;
+            var em = ps.emission; em.rateOverTime = 0f; em.SetBursts(new[] { new ParticleSystem.Burst(0f, 140) });
+            var sh = ps.shape; sh.shapeType = ParticleSystemShapeType.Sphere; sh.radius = 0.3f;
+            var mat = Resources.Load<Material>(MadushaWorldFlow.Folder + "RainDrop"); if (mat != null) ps.GetComponent<ParticleSystemRenderer>().sharedMaterial = mat;
+            ps.Play(); Object.Destroy(ps.gameObject, 3f);
+            var l = new GameObject("BurstLight").AddComponent<Light>(); l.transform.position = at; l.type = LightType.Point; l.color = new Color(1f, 0.45f, 0.15f); l.range = 10f; l.intensity = 8f; l.shadows = LightShadows.None;
+            Object.Destroy(l.gameObject, 0.25f);
+        }
+    }
+
+    /// <summary>More red eyes in the dark: pairs that open between the tents, blink, and close when the torch finds them.</summary>
+    public class Watchers : MonoBehaviour
+    {
+        class Pair { public Transform t; public Light l; public Renderer[] r; public float open, life; }
+        readonly List<Pair> _pairs = new(); Material _mat; Transform _player; PlayerEquipment _eq;
+
+        public static Watchers Spawn(Transform parent, int n)
+        {
+            var w = new GameObject("WatcherEyes").AddComponent<Watchers>(); w.transform.SetParent(parent, false);
+            w._mat = StoryFX.Unlit(new Color(1f, 0.08f, 0.04f) * 3f);
+            for (int i = 0; i < n; i++) w._pairs.Add(w.MakePair());
+            return w;
+        }
+
+        Pair MakePair()
+        {
+            var p = new Pair { t = new GameObject("Eyes").transform };
+            p.t.SetParent(transform, false);
+            var rs = new List<Renderer>();
+            for (int e = -1; e <= 1; e += 2)
+            {
+                var s = GameObject.CreatePrimitive(PrimitiveType.Sphere); Destroy(s.GetComponent<Collider>());
+                s.transform.SetParent(p.t, false); s.transform.localPosition = new Vector3(e * 0.08f, 0f, 0f); s.transform.localScale = Vector3.one * 0.06f;
+                var r = s.GetComponent<Renderer>(); if (_mat != null) r.sharedMaterial = _mat; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; rs.Add(r);
+            }
+            p.r = rs.ToArray();
+            p.l = p.t.gameObject.AddComponent<Light>(); p.l.type = LightType.Point; p.l.color = new Color(1f, 0.08f, 0.04f); p.l.range = 2f; p.l.intensity = 0f; p.l.shadows = LightShadows.None;
+            p.life = Random.Range(0f, 6f); p.open = 0f;
+            Hide(p);
+            return p;
+        }
+
+        void Hide(Pair p) { foreach (var r in p.r) r.enabled = false; p.l.intensity = 0f; p.open = 0f; }
+
+        void Place(Pair p)
+        {
+            if (_player == null) return;
+            for (int i = 0; i < 8; i++)
+            {
+                var at = _player.position + Quaternion.Euler(0f, Random.Range(0f, 360f), 0f) * Vector3.forward * Random.Range(14f, 26f);
+                if (!StoryFX.Ground(at + Vector3.up * 4f, out var g, out _, 12f)) continue;
+                p.t.position = g + Vector3.up * Random.Range(1.5f, 2.3f);
+                var to = _player.position - p.t.position; to.y = 0f; if (to.sqrMagnitude > 0.01f) p.t.rotation = Quaternion.LookRotation(to);
+                p.life = Random.Range(3f, 8f); p.open = 0.001f;
+                return;
+            }
+        }
+
+        void Update()
+        {
+            if (_player == null) { var f = FindAnyObjectByType<FirstPersonController>(); if (f != null) _player = f.transform; _eq = FindAnyObjectByType<PlayerEquipment>(); return; }
+            var torch = _eq != null && _eq.TorchOn ? _eq.TorchLight : null;
+            foreach (var p in _pairs)
+            {
+                if (p.open <= 0f) { p.life -= Time.deltaTime; if (p.life <= 0f) Place(p); continue; }
+                p.life -= Time.deltaTime;
+                bool lit = torch != null && torch.enabled && Vector3.Angle(torch.transform.forward, p.t.position - torch.transform.position) < 22f
+                           && (p.t.position - torch.transform.position).magnitude < 28f;
+                if (lit || p.life <= 0f) { Hide(p); p.life = Random.Range(2f, 6f); continue; }
+                p.open = Mathf.Min(1f, p.open + Time.deltaTime * 0.8f);
+                bool blink = Mathf.Repeat(Time.time * 0.7f + p.t.position.x, 3f) < 0.12f;
+                foreach (var r in p.r) r.enabled = !blink;
+                p.l.intensity = blink ? 0f : 1.4f * p.open;
+                var to = _player.position - p.t.position; to.y = 0f; if (to.sqrMagnitude > 0.01f) p.t.rotation = Quaternion.LookRotation(to);
+            }
         }
     }
 }

@@ -375,7 +375,7 @@ namespace Gamora.Madusha
             var kb = Keyboard.current;
             if (kb != null)
             {
-                if (kb.escapeKey.wasPressedThisFrame) { _ctrl.CancelFrequencyTuning(); CloseUI(); return; }
+                if (kb.escapeKey.wasPressedThisFrame) { StoryFX.SwallowEscape(); _ctrl.CancelFrequencyTuning(); CloseUI(); return; }
                 float fx = (kb.dKey.isPressed || kb.rightArrowKey.isPressed ? 1f : 0f) - (kb.aKey.isPressed || kb.leftArrowKey.isPressed ? 1f : 0f);
                 float ay = (kb.wKey.isPressed || kb.upArrowKey.isPressed ? 1f : 0f) - (kb.sKey.isPressed || kb.downArrowKey.isPressed ? 1f : 0f);
                 float ph = (kb.eKey.isPressed ? 1f : 0f) - (kb.qKey.isPressed ? 1f : 0f);

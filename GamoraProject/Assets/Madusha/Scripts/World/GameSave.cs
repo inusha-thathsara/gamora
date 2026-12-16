@@ -19,13 +19,13 @@ namespace Gamora.Madusha
     public class GameSave : MonoBehaviour
     {
         const string Key = "LastSignal.Save";
-        public static string ShotPath => System.IO.Path.Combine(Application.persistentDataPath, "lastsignal_menu.png");
+        public static string ShotPath(string scene) => System.IO.Path.Combine(Application.persistentDataPath, "lastsignal_menu_" + scene + ".png");
         static readonly string[] Story = { "Beach", "Jungle", "ArmyCamp", "TowerSite" };
 
         public static bool HasSave => PlayerPrefs.HasKey(Key) && !string.IsNullOrEmpty(SavedScene);
         public static string SavedScene { get { var s = PlayerPrefs.GetString(Key, ""); int i = s.IndexOf('|'); return i > 0 ? s.Substring(0, i) : ""; } }
 
-        public static void Clear() { PlayerPrefs.DeleteKey(Key); PlayerPrefs.Save(); }
+        public static void Clear() { PlayerPrefs.DeleteKey(Key); PlayerPrefs.Save(); ResumeState.Clear(); }
 
         /// <summary>Called by MadushaWorldFlow when a story scene starts.</summary>
         public static void OnSceneStarted(string scene, IEnumerable<string> visited)
@@ -60,6 +60,7 @@ namespace Gamora.Madusha
             QuestState.HasSavedInventory = QuestState.SavedInventoryCounts.Count > 0 || QuestState.HasSavedInventory;
             IslandMap.Owned = parts[3] == "1";
             restoreVisited?.Invoke(parts[4].Split(','));
+            ResumeState.Prepare(parts[0]);                                     // exact spot, stats, bag, progress
             SceneManager.LoadScene(parts[0]);
         }
 
@@ -71,43 +72,50 @@ namespace Gamora.Madusha
             var fpc = FindAnyObjectByType<FirstPersonController>();
             while (fpc != null && !fpc.enabled) yield return null;               // after the arrival cutscene
             yield return new WaitForSeconds(4f);
-            while (this != null)
-            {
-                Capture();
-                yield return new WaitForSeconds(60f);
-            }
+            Capture();                                                           // once per area: the first good look at it
         }
 
         public static void CaptureNow() => Capture();
+        static string Area => SceneManager.GetActiveScene().name;
 
         static void Capture()
         {
             var cam = Camera.main;
             if (cam == null || !cam.isActiveAndEnabled) return;
+            if (System.Array.IndexOf(Story, Area) < 0 || System.IO.File.Exists(ShotPath(Area))) return;   // one fixed picture per area
             const int W = 1280, H = 720;
             var rt = RenderTexture.GetTemporary(W, H, 24, RenderTextureFormat.ARGB32);
             var prev = cam.targetTexture;
+            var ct = cam.transform; var p0 = ct.position; var r0 = ct.rotation; float fov0 = cam.fieldOfView;
             try
             {
+                // a wider, higher look at the place - not the floor in front of your feet
+                var fwd = ct.forward; fwd.y = 0f; fwd = fwd.sqrMagnitude > 0.01f ? fwd.normalized : Vector3.forward;
+                float up = Physics.Raycast(p0, Vector3.up, out var hu, 3f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) ? Mathf.Max(0f, hu.distance - 0.4f) : 2.2f;
+                var lifted = p0 + Vector3.up * Mathf.Min(up, 2.2f);
+                float back = Physics.Raycast(lifted, -fwd, out var hb, 4f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) ? Mathf.Max(0f, hb.distance - 0.5f) : 3f;
+                ct.SetPositionAndRotation(lifted - fwd * Mathf.Min(back, 3f), Quaternion.LookRotation(Quaternion.AngleAxis(8f, Vector3.Cross(Vector3.up, fwd)) * fwd));
+                cam.fieldOfView = 62f;
                 cam.targetTexture = rt; cam.Render();                            // the 3D view only - overlay UI is not in it
                 var old = RenderTexture.active; RenderTexture.active = rt;
                 var tex = new Texture2D(W, H, TextureFormat.RGB24, false);
                 tex.ReadPixels(new Rect(0, 0, W, H), 0, 0); tex.Apply();
                 RenderTexture.active = old;
-                System.IO.File.WriteAllBytes(ShotPath, tex.EncodeToPNG());
+                System.IO.File.WriteAllBytes(ShotPath(Area), tex.EncodeToPNG());
                 Destroy(tex);
             }
             catch (System.Exception e) { Debug.LogWarning("[Madusha] menu picture not saved: " + e.Message); }
-            finally { cam.targetTexture = prev; RenderTexture.ReleaseTemporary(rt); }
+            finally { cam.targetTexture = prev; ct.SetPositionAndRotation(p0, r0); cam.fieldOfView = fov0; RenderTexture.ReleaseTemporary(rt); }
         }
 
-        public static Texture2D LoadShot()
+        public static Texture2D LoadShot(string scene)
         {
             try
             {
-                if (!System.IO.File.Exists(ShotPath)) return null;
+                var path = ShotPath(scene);
+                if (!System.IO.File.Exists(path)) return null;
                 var tex = new Texture2D(2, 2, TextureFormat.RGB24, false);
-                return tex.LoadImage(System.IO.File.ReadAllBytes(ShotPath)) ? tex : null;
+                return tex.LoadImage(System.IO.File.ReadAllBytes(path)) ? tex : null;
             }
             catch { return null; }
         }

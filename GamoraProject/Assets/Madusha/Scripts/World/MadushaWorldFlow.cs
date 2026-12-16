@@ -1,4 +1,5 @@
 using UnityEngine;
+using Gamora.Core;
 using UnityEngine.SceneManagement;
 using Gamora.Player;
 
@@ -44,6 +45,17 @@ namespace Gamora.Madusha
             go.AddComponent<MadushaWorldFlow>().Init(scene.name, reloaded, prev);
         }
 
+        // ---- tracer: why did a scene get replaced? (writes one line to the Unity log) ----
+        float _born; string _scene;
+        void OnDestroy()
+        {
+            if (string.IsNullOrEmpty(_scene)) return;
+            var st = FindAnyObjectByType<PlayerStats>(); var f = FindAnyObjectByType<FirstPersonController>();
+            Debug.Log($"[Madusha] leaving '{_scene}' after {Time.realtimeSinceStartup - _born:0.0}s | player {(f != null ? f.transform.position.ToString("F1") : "-")} " +
+                      $"hp {(st != null ? st.Health.ToString("0") : "-")} dead {(st != null && st.IsDead)} | timeScale {Time.timeScale} | resuming {ResumeState.Resuming} | " +
+                      $"towerActivated {QuestState.TowerActivated} escaped {QuestState.Escaped}");
+        }
+
         public SceneLookProfile Profile { get; private set; }
         public static System.Collections.Generic.IEnumerable<string> VisitedScenes => Visited;
         public static void RestoreVisited(System.Collections.Generic.IEnumerable<string> scenes) { Visited.Clear(); foreach (var s in scenes) if (!string.IsNullOrEmpty(s)) Visited.Add(s); }
@@ -51,6 +63,9 @@ namespace Gamora.Madusha
 
         void Init(string sceneName, bool reloaded, string prevScene)
         {
+            _scene = sceneName; _born = Time.realtimeSinceStartup;
+            Debug.Log($"[Madusha] entering '{sceneName}' (from '{prevScene}', reload {reloaded}, resuming {ResumeState.Resuming})");
+            if (ResumeState.Resuming) reloaded = true;                          // Continue: straight back in, no arrival cutscene
             Profile = Resources.Load<SceneLookProfile>(Folder + sceneName + "_Look");
 
             var dressing = Resources.Load<GameObject>(Folder + sceneName + "_Dressing");
@@ -78,6 +93,12 @@ namespace Gamora.Madusha
 
             if (Profile != null) ApplyLook(Profile);
             CinematicLook.Apply(Profile);
+            if (sceneName == "TowerSite")                                      // the summit: clearer air, less blue haze, no heavy grain
+            {
+                CinematicLook.I?.Clear();
+                RenderSettings.fogDensity *= 0.55f;
+                RenderSettings.fogColor = Color.Lerp(RenderSettings.fogColor, new Color(0.45f, 0.47f, 0.5f), 0.5f);
+            }
 
             var fpc = FindAnyObjectByType<FirstPersonController>();
             if (fpc == null)                                                        // main menu
@@ -132,8 +153,10 @@ namespace Gamora.Madusha
 
             // the last chapters: breathing / cold / falls everywhere, the tower story, the rescue and the ending
             gameObject.AddComponent<SurvivalFX>();
+            if (sceneName == "Beach" || sceneName == "Jungle" || sceneName == "ArmyCamp" || sceneName == "TowerSite") gameObject.AddComponent<ResumeState>();
             if (sceneName == "TowerSite") gameObject.AddComponent<TowerStory>();
-            if (sceneName == "ArmyCamp") { RescueFlow.Begin(gameObject); gameObject.AddComponent<CampSearch>(); }
+            if (sceneName == "Jungle" || sceneName == "ArmyCamp") gameObject.AddComponent<BatterySpots>();
+            if (sceneName == "ArmyCamp") { RescueFlow.Begin(gameObject); gameObject.AddComponent<CampSearch>(); gameObject.AddComponent<BridgeGap>(); gameObject.AddComponent<BridgeFall>(); }
         }
 
         static void ApplyLook(SceneLookProfile p)

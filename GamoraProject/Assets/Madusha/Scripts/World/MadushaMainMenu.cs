@@ -24,8 +24,18 @@ namespace Gamora.Madusha
         readonly List<RectTransform> _bars = new();
         int _sel; bool _busy; float _flickerAt; RectTransform _drift;
         Canvas _canvas; CanvasGroup _menuGroup, _controlsGroup; Image _black; TextMeshProUGUI _title, _titleGhost;
-        AudioSource _static, _morse;
+        AudioSource _static, _morse, _music, _rainSnd;
+        RawImage _bg, _rain1, _rain2, _bolt, _flash, _grain, _beacon, _beam; RectTransform _boltR, _beamR; float _nextBolt;
         Gamora.UI.MainMenuUI _team;
+
+        Canvas _cover;
+        void Awake()
+        {
+            // black from the very first frame, so the team's menu scene behind never flashes up before ours is built
+            _cover = MadushaUI.MakeCanvas(transform, "MenuCover", 999);
+            var b = new GameObject("Black", typeof(RectTransform), typeof(Image)); b.transform.SetParent(_cover.transform, false);
+            MadushaUI.Rect(b, Vector2.zero, Vector2.one); var im = b.GetComponent<Image>(); im.color = Color.black; im.raycastTarget = false;
+        }
 
         IEnumerator Start()
         {
@@ -35,12 +45,25 @@ namespace Gamora.Madusha
                 if (c.isRootCanvas && c.enabled && c.GetComponent<MadushaCanvasTag>() == null) { c.enabled = false; _hidden.Add(c); }
             Cursor.lockState = CursorLockMode.None; Cursor.visible = true;
             Build();
-            _static = Loop(StaticClip(), 0.07f);
-            _morse = Loop(MorseClip(), 0.09f);
+            if (_cover != null) Destroy(_cover.gameObject);                 // our own black fade takes over from here
+            _static = Loop(StaticClip(), 0.05f);
+            _morse = Loop(MorseClip(), 0.07f);
+            var storm = AudioLibrary.Load("Ambient/amb_storm_rain_heavy"); if (storm != null) _rainSnd = Loop(storm, 0.28f);
+            // your own menu track: drop an mp3 at Assets/Madusha/Resources/MadushaSfx/menu_music.mp3
+            var music = StoryFX.Sfx("menu_music"); if (music != null) { _music = Loop(music, 0f); StartCoroutine(FadeMusic()); }
             _flickerAt = Time.time + 3f;
 
             // fade in: black -> title -> menu
-            for (float t = 0; t < 2.5f; t += Time.unscaledDeltaTime) { _black.color = new Color(0, 0, 0, 1f - t / 2.5f); _title.alpha = Mathf.Clamp01(t / 2f - 0.15f); yield return null; }
+            _title.maxVisibleCharacters = 0;
+            for (float t = 0; t < 2.8f; t += Time.unscaledDeltaTime)
+            {
+                _black.color = new Color(0, 0, 0, 1f - t / 2.8f);
+                _title.alpha = 1f;
+                int n = Mathf.Clamp(Mathf.FloorToInt((t - 0.8f) / 0.11f), 0, _title.text.Length);
+                _title.maxVisibleCharacters = n;
+                yield return null;
+            }
+            _title.maxVisibleCharacters = 99999;
             _black.color = new Color(0, 0, 0, 0); _title.alpha = 1f;
             for (float t = 0; t < 0.8f; t += Time.unscaledDeltaTime) { _menuGroup.alpha = t / 0.8f; yield return null; }
             _menuGroup.alpha = 1f;
@@ -95,7 +118,7 @@ namespace Gamora.Madusha
         }
 
         // ---------------- actions ----------------
-        void NewGame() { if (!_busy) { GameSave.Clear(); MadushaWorldFlow.ForgetVisited(); StartCoroutine(Leave(true)); } }
+        void NewGame() { if (!_busy) { GameSave.Clear(); MadushaWorldFlow.ForgetVisited(); TorchBattery.ResetCarry(); StartCoroutine(Leave(true)); } }
         void ContinueGame() { if (!_busy) { _continue = true; StartCoroutine(Leave(true)); } }
         bool _continue;
         void Quit() { if (!_busy) StartCoroutine(Leave(false)); }
@@ -108,7 +131,8 @@ namespace Gamora.Madusha
             {
                 float k = t / 1.4f;
                 _black.color = new Color(0, 0, 0, k);
-                if (_static) _static.volume = 0.07f * (1f - k); if (_morse) _morse.volume = 0.09f * (1f - k);
+                if (_static) _static.volume = 0.05f * (1f - k); if (_morse) _morse.volume = 0.07f * (1f - k);
+                if (_music) _music.volume = 0.6f * (1f - k); if (_rainSnd) _rainSnd.volume = 0.28f * (1f - k);
                 AudioListener.volume = Mathf.Lerp(1f, 0.15f, k);
                 yield return null;
             }
@@ -144,6 +168,7 @@ namespace Gamora.Madusha
         void AnimateSignal()
         {
             float t = Time.unscaledTime;
+            AnimateWorld(t);
             if (_drift != null)                                                    // slow Ken Burns drift over the picture
             {
                 float k = Mathf.Sin(t * 0.05f);
@@ -179,21 +204,128 @@ namespace Gamora.Madusha
             _title.alpha = 1f; _titleGhost.alpha = 0f;
         }
 
+        // ---------------- the living key art ----------------
+        void BuildLife(Transform bg)
+        {
+            // the tower's red beacon, blinking (sits on the mast top in the painting)
+            var b = new GameObject("Beacon", typeof(RectTransform), typeof(RawImage)); b.transform.SetParent(bg, false);
+            var br = (RectTransform)b.transform; br.anchorMin = br.anchorMax = new Vector2(0.902f, 0.8677f); br.sizeDelta = new Vector2(70f, 70f);
+            _beacon = b.GetComponent<RawImage>(); _beacon.texture = SunRays.GlowTexture(); _beacon.color = new Color(1f, 0.1f, 0.05f, 0f); _beacon.raycastTarget = false;
+            // a rescue helicopter far off over the sea, its searchlight sweeping the water
+            var beam = new GameObject("Searchlight", typeof(RectTransform), typeof(RawImage)); beam.transform.SetParent(bg, false);
+            _beamR = (RectTransform)beam.transform; _beamR.anchorMin = _beamR.anchorMax = new Vector2(0.34f, 0.8f); _beamR.pivot = new Vector2(0.5f, 1f); _beamR.sizeDelta = new Vector2(150f, 620f);
+            _beam = beam.GetComponent<RawImage>(); _beam.texture = BeamTexture(); _beam.color = new Color(0.85f, 0.9f, 1f, 0.16f); _beam.raycastTarget = false;
+        }
+
+        void AnimateWorld(float t)
+        {
+            if (_beacon != null) { float ph = Mathf.Repeat(t, 1.6f); _beacon.color = new Color(1f, 0.1f, 0.05f, ph < 0.35f ? Mathf.Sin(ph / 0.35f * Mathf.PI) * 0.95f : 0f); }
+            if (_beamR != null)
+            {
+                _beamR.anchorMin = _beamR.anchorMax = new Vector2(0.34f + Mathf.Sin(t * 0.05f) * 0.06f, 0.8f + Mathf.Sin(t * 0.13f) * 0.01f);
+                _beamR.localRotation = Quaternion.Euler(0f, 0f, Mathf.Sin(t * 0.35f) * 24f);
+                _beam.color = new Color(0.85f, 0.9f, 1f, 0.12f + Mathf.PerlinNoise(t * 0.8f, 1f) * 0.08f);
+            }
+            if (_rain1 != null) _rain1.uvRect = new Rect(t * 0.18f, t * 1.6f, 2.2f, 1.3f);
+            if (_rain2 != null) _rain2.uvRect = new Rect(t * 0.3f + 0.37f, t * 2.6f, 1.2f, 0.75f);
+            if (_grain != null) _grain.uvRect = new Rect(Random.value, Random.value, 3f, 1.7f);
+            if (_flash != null && t > _nextBolt) { _nextBolt = t + Random.Range(7f, 14f); StartCoroutine(Lightning()); }
+        }
+
+        IEnumerator Lightning()
+        {
+            var tex = Resources.Load<Texture2D>(MadushaWorldFlow.Folder + "MenuBolt" + Random.Range(1, 4));
+            if (tex != null) { _bolt.texture = tex; _boltR.anchorMin = _boltR.anchorMax = new Vector2(Random.Range(0.45f, 0.95f), 1f); _boltR.sizeDelta = new Vector2(Random.Range(220f, 340f), Random.Range(480f, 680f)); _boltR.localScale = new Vector3(Random.value < 0.5f ? -1f : 1f, 1f, 1f); }
+            float[] pulses = { 1f, 0.3f, 0.85f, 0f };
+            foreach (var p in pulses)
+            {
+                _flash.color = new Color(0.75f, 0.82f, 1f, 0.32f * p); _bolt.color = new Color(1f, 1f, 1f, p);
+                if (_bg != null) _bg.color = Color.Lerp(Color.white, new Color(1.6f, 1.7f, 2f), p * 0.5f);
+                yield return new WaitForSecondsRealtime(Random.Range(0.04f, 0.09f));
+            }
+            for (float k = 1f; k > 0f; k -= Time.unscaledDeltaTime * 3f) { _flash.color = new Color(0.75f, 0.82f, 1f, 0.12f * k); _bolt.color = new Color(1f, 1f, 1f, 0f); if (_bg != null) _bg.color = Color.white; yield return null; }
+            _flash.color = new Color(0.75f, 0.82f, 1f, 0f);
+            yield return new WaitForSecondsRealtime(Random.Range(0.5f, 1.6f));                     // the sound arrives later
+            if (!_busy) AudioLibrary.Play2D(Random.value < 0.5f ? "Storm/sfx_thunder_crack_01" : "Storm/sfx_thunder_crack_02", Random.Range(0.35f, 0.6f), 0.85f, 1f);
+        }
+
+        IEnumerator FadeMusic() { for (float t = 0; t < 4f && _music != null; t += Time.unscaledDeltaTime) { if (!_busy) _music.volume = Mathf.Lerp(0f, 0.6f, t / 4f); yield return null; } }
+
+        static RawImage Overlay(Transform root, string name, Texture tex, Color c)
+        {
+            var g = new GameObject(name, typeof(RectTransform), typeof(RawImage)); g.transform.SetParent(root, false);
+            MadushaUI.Rect(g, Vector2.zero, Vector2.one);
+            var ri = g.GetComponent<RawImage>(); ri.texture = tex; ri.color = c; ri.raycastTarget = false; return ri;
+        }
+
+        static Texture2D _grainTex, _vigTex, _beamTex;
+        static Texture2D GrainTexture()
+        {
+            if (_grainTex != null) return _grainTex;
+            const int n = 256; _grainTex = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Point };
+            var px = new Color32[n * n]; var r = new System.Random(5);
+            for (int i = 0; i < px.Length; i++) { byte v = (byte)r.Next(0, 256); px[i] = new Color32(v, v, v, (byte)r.Next(40, 200)); }
+            _grainTex.SetPixels32(px); _grainTex.Apply(); return _grainTex;
+        }
+        static Texture2D VignetteTexture()
+        {
+            if (_vigTex != null) return _vigTex;
+            const int n = 256; _vigTex = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+            var px = new Color32[n * n];
+            for (int y = 0; y < n; y++) for (int x = 0; x < n; x++)
+            {
+                float dx = x / (n - 1f) * 2f - 1f, dy = y / (n - 1f) * 2f - 1f;
+                float r = Mathf.Sqrt(dx * dx * 0.8f + dy * dy) / 1.34f;
+                px[y * n + x] = new Color32(255, 255, 255, (byte)(Mathf.SmoothStep(0.55f, 1.05f, r) * 255));
+            }
+            _vigTex.SetPixels32(px); _vigTex.Apply(); return _vigTex;
+        }
+        static Texture2D BeamTexture()
+        {
+            if (_beamTex != null) return _beamTex;
+            const int w = 64, h = 256; _beamTex = new Texture2D(w, h, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+            var px = new Color32[w * h];
+            for (int y = 0; y < h; y++) for (int x = 0; x < w; x++)
+            {
+                float v = y / (h - 1f);                    // 1 at the top (the light), 0 at the far end
+                float half = Mathf.Lerp(0.5f, 0.06f, v);   // a cone: narrow at the light, wide at the water
+                float ax = Mathf.Abs(x / (w - 1f) - 0.5f);
+                float a = Mathf.Clamp01(1f - ax / half) * Mathf.Pow(v, 0.6f);
+                px[y * w + x] = new Color32(255, 255, 255, (byte)(Mathf.SmoothStep(0f, 1f, a) * 255));
+            }
+            _beamTex.SetPixels32(px); _beamTex.Apply(); return _beamTex;
+        }
+
         void Build()
         {
             _canvas = MadushaUI.MakeCanvas(transform, "LastSignalMenu", 540);
             var root = _canvas.transform;
-            // the place you reached last time, slowly drifting (falls back to the team's beach scene behind it)
+            // key art: the island at night in the storm, the tower on the summit - slowly drifting
             {
-                var shot = GameSave.LoadShot();                            // (after the ending it's the dawn over the sea)
-                if (shot != null)
+                var art = Resources.Load<Texture2D>(MadushaWorldFlow.Folder + "MenuArt");
+                string area = GameSave.HasSave ? GameSave.SavedScene : "";
+                var shot = area == "Beach" || area == "Jungle" || area == "ArmyCamp" ? GameSave.LoadShot(area) : null;   // one fixed picture per area
+                if (shot != null) art = null;
+                Texture tex = shot != null ? shot : (Texture)art;
+                if (tex != null)
                 {
-                    var bg = new GameObject("LastPlace", typeof(RectTransform), typeof(RawImage)); bg.transform.SetParent(root, false);
-                    MadushaUI.Rect(bg, new Vector2(-0.04f, -0.04f), new Vector2(1.04f, 1.04f));
-                    var ri = bg.GetComponent<RawImage>(); ri.texture = shot; ri.color = new Color(0.82f, 0.8f, 0.78f); ri.raycastTarget = false;
+                    var bg = new GameObject("KeyArt", typeof(RectTransform), typeof(RawImage)); bg.transform.SetParent(root, false);
+                    MadushaUI.Rect(bg, new Vector2(-0.05f, -0.05f), new Vector2(1.05f, 1.05f));
+                    _bg = bg.GetComponent<RawImage>(); _bg.texture = tex; _bg.raycastTarget = false;
+                    _bg.color = shot != null ? new Color(0.78f, 0.8f, 0.88f) : Color.white;      // graded a little cold and dark
                     _drift = (RectTransform)bg.transform;
+                    if (art != null) BuildLife(bg.transform);
                 }
             }
+            // rain over everything, two layers
+            _rain1 = Overlay(root, "Rain", Resources.Load<Texture2D>(MadushaWorldFlow.Folder + "MenuRain"), new Color(0.75f, 0.82f, 0.9f, 0.22f));
+            _rain2 = Overlay(root, "RainNear", Resources.Load<Texture2D>(MadushaWorldFlow.Folder + "MenuRain"), new Color(0.8f, 0.86f, 0.95f, 0.12f));
+            // lightning: a bolt and a flash over the whole frame
+            var boltGo = new GameObject("Bolt", typeof(RectTransform), typeof(RawImage)); boltGo.transform.SetParent(root, false);
+            _bolt = boltGo.GetComponent<RawImage>(); _bolt.raycastTarget = false; _bolt.color = new Color(1f, 1f, 1f, 0f);
+            _boltR = (RectTransform)boltGo.transform; _boltR.anchorMin = _boltR.anchorMax = new Vector2(0.75f, 1f); _boltR.pivot = new Vector2(0.5f, 1f); _boltR.sizeDelta = new Vector2(300f, 600f);
+            _flash = Overlay(root, "Flash", null, new Color(0.75f, 0.82f, 1f, 0f));
+            _nextBolt = Time.unscaledTime + Random.Range(3f, 6f);
             // reading shade on the left, letterbox bars
             var shade = new GameObject("Shade", typeof(RectTransform), typeof(RawImage)); shade.transform.SetParent(root, false);
             MadushaUI.Rect(shade, Vector2.zero, new Vector2(0.62f, 1f));
@@ -242,6 +374,10 @@ namespace Gamora.Madusha
             tag.text = "Someone out there is still listening.";
 
             BuildControls(root);
+
+            // film grain and a vignette over the top, like a camera
+            _grain = Overlay(root, "Grain", GrainTexture(), new Color(1f, 1f, 1f, 0.03f));
+
 
             var black = new GameObject("Black", typeof(RectTransform), typeof(Image)); black.transform.SetParent(root, false);
             MadushaUI.Rect(black, Vector2.zero, Vector2.one);
