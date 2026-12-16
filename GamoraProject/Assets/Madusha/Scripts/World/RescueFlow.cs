@@ -73,6 +73,7 @@ namespace Gamora.Madusha
         IEnumerator Start()
         {
             _fx = MadushaScreenFX.I;
+            bool resumed = ResumeState.Resuming;                       // Continue: keep the torch charge you saved
             _finale = FindAnyObjectByType<HelicopterFinaleController>();
             _fpc = FindAnyObjectByType<FirstPersonController>();
             if (_finale == null || _fpc == null) { Release(); yield break; }
@@ -98,7 +99,7 @@ namespace Gamora.Madusha
             while (!_fpc.enabled) yield return null;                 // after the arrival cutscene
             yield return new WaitForSeconds(1f);
             _fx.Message("They need to see the helipad - light the three flares!", 3.5f);
-            if (TorchBattery.I != null) TorchBattery.I.charge = Mathf.Min(TorchBattery.I.charge, 0.07f);   // ...and of course the torch is nearly dead
+            if (!resumed && TorchBattery.I != null) TorchBattery.I.charge = Mathf.Min(TorchBattery.I.charge, 0.07f);   // ...and of course the torch is nearly dead
             _nextFlash = Time.time + 4f;
             _night = gameObject.AddComponent<CampNight>(); _night.Begin();      // the lights die, batteries, the Walker
         }

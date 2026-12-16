@@ -30,6 +30,8 @@ namespace Gamora.Madusha
             public int towerStep = -1, flares = -1, lockInserted = -1;
             public bool lockSolved, doorOpen;
             public List<string> brokenCrystals = new();
+            public List<string> quest = new();          // QuestState flags right now ("TowerActivated=1")
+            public int mapOwned = -1;                    // the island map in your hands
         }
 
         public static bool Resuming { get; private set; }
@@ -51,7 +53,17 @@ namespace Gamora.Madusha
         {
             var s = Load();
             if (s == null || s.scene != scene) return false;
-            _pending = s; Resuming = true; return true;
+            _pending = s; Resuming = true;
+            // the latest story progress wins over the one written when the area was entered (tower fixed, map found...)
+            if (s.quest != null && s.quest.Count > 0)
+                foreach (var e in s.quest)
+                {
+                    var p = e.Split('='); if (p.Length != 2) continue;
+                    var f = typeof(QuestState).GetField(p[0], BindingFlags.Public | BindingFlags.Static);
+                    if (f != null && f.FieldType == typeof(bool)) f.SetValue(null, p[1] == "1");
+                }
+            if (s.mapOwned >= 0) IslandMap.Owned = s.mapOwned == 1;
+            return true;
         }
 
         // ------------------------------------------------------------------ live scene
@@ -154,6 +166,10 @@ namespace Gamora.Madusha
             var sl = FindAnyObjectByType<SymbolLock>(); if (sl != null) { s.lockInserted = sl.Inserted; s.lockSolved = sl.Solved; }
             var door = FindAnyObjectByType<CrystalDoor>(); if (door != null) s.doorOpen = door.IsOpen;
             foreach (var pc in FindObjectsByType<PuzzleCrystal>()) if (pc.IsLit) s.brokenCrystals.Add(pc.gameObject.name + "@" + Key3(pc));
+            foreach (var f in typeof(QuestState).GetFields(BindingFlags.Public | BindingFlags.Static))
+                if (f.FieldType == typeof(bool)) s.quest.Add(f.Name + "=" + ((bool)f.GetValue(null) ? 1 : 0));
+            s.mapOwned = IslandMap.Owned ? 1 : 0;
+            if (s.towerStep >= (int)TowerRepairStep.Completed && !QuestState.TowerActivated) s.quest.Add("TowerActivated=1");
             PlayerPrefs.SetString(Key, JsonUtility.ToJson(s)); PlayerPrefs.Save();
         }
 
@@ -198,6 +214,15 @@ namespace Gamora.Madusha
             // the tower
             var tower = FindAnyObjectByType<TowerRepairController>();
             if (tower != null && s.towerStep > (int)tower.CurrentStep && s.towerStep < (int)TowerRepairStep.Completed) yield return TowerTo(tower, (TowerRepairStep)s.towerStep);
+            // a finished tower comes back finished (QuestState.TowerActivated is restored in Prepare, so the tower's own Start
+            // already lit it; this covers a tower that started before the flag was set)
+            if (tower != null && s.towerStep >= (int)TowerRepairStep.Completed && tower.CurrentStep < TowerRepairStep.Completed)
+            {
+                QuestState.TowerActivated = true;
+                Set(tower, "CurrentStep", TowerRepairStep.Completed);
+                typeof(TowerRepairController).GetMethod("ApplyVisualState", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public)?.Invoke(tower, null);
+                QuestState.NotifyChanged();
+            }
             // the flares
             if (s.flares > 0)
                 for (int i = 0; i < s.flares && i < RescueFlow.Flares.Count; i++)
