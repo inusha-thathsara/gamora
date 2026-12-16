@@ -23,6 +23,7 @@ namespace Gamora.Madusha
         PlayerStats _stats; FirstPersonController _fpc; CharacterController _cc;
         AudioSource _breath, _buzz; bool _breathRec, _breathOn; RawImage _edge, _frost; float _heartAt, _minVy, _nextColdMsg, _nextLightScan; bool _wasDead, _gasped, _torchDead;
         Light[] _lights = new Light[0];
+        float _nextMedsTalk, _nextFoodTalk;
 
         void Start()
         {
@@ -37,7 +38,7 @@ namespace Gamora.Madusha
             _buzz = StoryFX.Loop(gameObject, StoryFX.Buzz(), 0f);
             var canvas = MadushaUI.MakeCanvas(transform, "SurvivalFX", 490).transform;
             _edge = Full(canvas, EdgeTexture(), new Color(0f, 0f, 0f, 0f));
-            _frost = Full(canvas, EdgeTexture(), new Color(0.6f, 0.8f, 1f, 0f));
+            _frost = Full(canvas, CornerTexture(), new Color(0.6f, 0.8f, 1f, 0f));
             Cold = 0f;
         }
 
@@ -76,20 +77,29 @@ namespace Gamora.Madusha
                 _heartAt = Time.time + Mathf.Lerp(1.4f, 0.75f, hurt);
                 AudioLibrary.Play2D("UI/sfx_heartbeat_short", 0.35f + hurt * 0.5f, 0.9f, 0.95f);
             }
+            // ---- he talks about it: low health -> medicine, hungry -> food (voiced, with long cooldowns) ----
+            if (playing && Time.time > 20f)
+            {
+                float food = _stats.MaxHunger > 0f ? _stats.Hunger / _stats.MaxHunger : 1f;
+                if (hp < 0.3f && Time.time > _nextMedsTalk) { _nextMedsTalk = Time.time + 75f; _nextFoodTalk = Mathf.Max(_nextFoodTalk, Time.time + 12f); StoryFX.Say("need_meds"); }
+                else if (food < 0.25f && Time.time > _nextFoodTalk) { _nextFoodTalk = Time.time + 90f; _nextMedsTalk = Mathf.Max(_nextMedsTalk, Time.time + 12f); StoryFX.Say("need_food"); }
+                if (hp > 0.5f) _nextMedsTalk = Mathf.Min(_nextMedsTalk, Time.time + 8f);       // healed up: can warn again next time
+                if (food > 0.5f) _nextFoodTalk = Mathf.Min(_nextFoodTalk, Time.time + 8f);
+            }
             float pulse = hurt > 0f ? 0.5f + 0.5f * Mathf.Sin(Time.time * Mathf.Lerp(4.5f, 8f, hurt)) : 0f;
             var red = new Color(0.35f, 0f, 0f, hurt * (0.35f + 0.25f * pulse));
             var dark = new Color(0f, 0f, 0f, tired * 0.55f);
-            _edge.color = hurt > tired * 0.8f ? red : dark;
+            _edge.color = !playing ? Color.clear : (hurt > tired * 0.8f ? red : dark);      // cutscenes stay clean
 
             // ---- cold in the rain ----
             if (playing)
             {
                 if (Time.time > _nextLightScan) { _nextLightScan = Time.time + 2f; _lights = FindObjectsByType<Light>(); }
                 var head = Camera.main != null ? Camera.main.transform.position : _fpc.transform.position + Vector3.up * 1.6f;
-                bool raining = LiveWater.Rain > 0.25f;
+                bool raining = LiveWater.Rain > 0.25f && UnityEngine.SceneManagement.SceneManager.GetActiveScene().name != "TowerSite";   // the summit is sheltered enough: no freezing there
                 bool sheltered = !StoryFX.Exposed(head);
                 bool warm = Warmth > 0.01f || NearWarmLight(head);
-                if (raining && !sheltered && !warm) Cold = Mathf.Min(1f, Cold + dt / 75f);
+                if (raining && !sheltered && !warm) Cold = Mathf.Min(1f, Cold + dt / 150f);
                 else Cold = Mathf.Max(0f, Cold - dt / (warm ? 8f : 20f));
                 if (Cold > 0.6f) _stats.TakeDamage((Cold - 0.6f) * 1.5f * dt);
                 if (Cold > 0.5f && Time.time > _nextColdMsg)
@@ -99,7 +109,7 @@ namespace Gamora.Madusha
                 }
             }
             Warmth = Mathf.Max(0f, Warmth - dt);
-            _frost.color = new Color(0.65f, 0.82f, 1f, Mathf.Clamp01((Cold - 0.25f) / 0.75f) * 0.55f);
+            _frost.color = new Color(0.7f, 0.85f, 1f, playing ? Mathf.Clamp01((Cold - 0.35f) / 0.65f) * 0.22f : 0f);   // frost creeps in at the corners only
 
             // ---- falling hurts ----
             if (_cc != null && playing)
@@ -139,6 +149,22 @@ namespace Gamora.Madusha
                 if ((l.transform.position - p).sqrMagnitude < 4.5f * 4.5f) return true;
             }
             return false;
+        }
+
+        static Texture2D _cornerTex;
+        static Texture2D CornerTexture()
+        {
+            if (_cornerTex != null) return _cornerTex;
+            const int n = 128; _cornerTex = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+            var px = new Color32[n * n];
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                {
+                    float dx = x / (n - 1f) * 2f - 1f, dy = y / (n - 1f) * 2f - 1f;
+                    float r = Mathf.Sqrt(dx * dx + dy * dy) / 1.414f;
+                    px[y * n + x] = new Color32(255, 255, 255, (byte)(Mathf.SmoothStep(0.72f, 1f, r) * 255));
+                }
+            _cornerTex.SetPixels32(px); _cornerTex.Apply(); return _cornerTex;
         }
 
         static Texture2D _edgeTex;

@@ -17,7 +17,7 @@ namespace Gamora.Madusha
         AudioSource _src; CanvasGroup _group; TextMeshProUGUI _speaker, _line; Coroutine _current;
         readonly System.Collections.Generic.Dictionary<AudioSource, Duck> _ducked = new(); float _duck = 1f;
         /// <summary>How quiet every other sound gets while someone speaks.</summary>
-        public const float DuckTo = 0.28f;
+        public const float DuckTo = 0.2f;
 
         public static MadushaVoice I
         {
@@ -42,7 +42,7 @@ namespace Gamora.Madusha
 
         void Build()
         {
-            _src = gameObject.AddComponent<AudioSource>(); _src.spatialBlend = 0f; _src.volume = 1f; _src.ignoreListenerPause = true; _src.priority = 0; _src.bypassReverbZones = true;
+            _src = gameObject.AddComponent<AudioSource>(); _src.spatialBlend = 0f; _src.volume = 1f; _src.ignoreListenerPause = false;   // the pause menu pauses the voice too _src.priority = 0; _src.bypassReverbZones = true;
             var canvas = MadushaUI.MakeCanvas(transform, "Subtitles", 530);
             _group = canvas.gameObject.AddComponent<CanvasGroup>(); _group.alpha = 0f; _group.blocksRaycasts = false;
             var root = canvas.transform;
@@ -63,7 +63,11 @@ namespace Gamora.Madusha
             float dur = Duration(key, text);
             for (float t = 0; t < 0.25f; t += Time.unscaledDeltaTime) { _group.alpha = t / 0.25f; yield return null; }
             _group.alpha = 1f;
-            yield return new WaitForSecondsRealtime(dur);
+            for (float t = 0; t < dur; )                                    // the line waits while the game is paused
+            {
+                if (!AudioListener.pause) { t += Time.unscaledDeltaTime; _group.alpha = 1f; } else _group.alpha = 0f;
+                yield return null;
+            }
             for (float t = 0; t < 0.4f; t += Time.unscaledDeltaTime) { _group.alpha = 1f - t / 0.4f; yield return null; }
             _group.alpha = 0f;
         }

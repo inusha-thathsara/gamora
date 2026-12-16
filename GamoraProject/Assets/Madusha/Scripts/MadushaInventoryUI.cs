@@ -176,7 +176,7 @@ namespace Gamora.Madusha
                     if (kb.tabKey.wasPressedThisFrame && !MadushaScreenFX.I.NoteOpen && Time.timeScale > 0f) SetOpen(true);
                     return;
                 }
-                if (kb.tabKey.wasPressedThisFrame || kb.escapeKey.wasPressedThisFrame) { SetOpen(false); return; }
+                if (kb.tabKey.wasPressedThisFrame || kb.escapeKey.wasPressedThisFrame) { if (kb.escapeKey.wasPressedThisFrame) StoryFX.SwallowEscape(); SetOpen(false); return; }
             }
             if (!_open) return;
             if (_ids.Count == 0) return;

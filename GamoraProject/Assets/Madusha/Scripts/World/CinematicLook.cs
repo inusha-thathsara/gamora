@@ -79,6 +79,17 @@ namespace Gamora.Madusha
             _ca.colorFilter.Override(Color.Lerp(_baseFilter, new Color(0.6f, 0.7f, 0.85f), k));
         }
 
+        /// <summary>Clear air (the summit): little grain, no blue cast.</summary>
+        public void Clear()
+        {
+            if (_grain != null) { _baseGrain = 0.04f; _grain.intensity.Override(_baseGrain); }
+            if (_ca != null)
+            {
+                _baseFilter = Color.Lerp(_baseFilter, Color.white, 0.75f); _ca.colorFilter.Override(_baseFilter);
+                _baseSat = Mathf.Max(_baseSat, 0f); _ca.saturation.Override(_baseSat);
+            }
+        }
+
         void OnDestroy() { if (I == this) I = null; }
     }
 }

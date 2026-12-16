@@ -45,7 +45,7 @@ namespace Gamora.Madusha
             if (IsOpen)
             {
                 Pulse();
-                if ((kb.mKey.wasPressedThisFrame || kb.escapeKey.wasPressedThisFrame || kb.eKey.wasPressedThisFrame) && Time.unscaledTime - _openedAt > 0.2f) Close();
+                if ((kb.mKey.wasPressedThisFrame || kb.escapeKey.wasPressedThisFrame || kb.eKey.wasPressedThisFrame) && Time.unscaledTime - _openedAt > 0.2f) { if (kb.escapeKey.wasPressedThisFrame) StoryFX.SwallowEscape(); Close(); }
                 return;
             }
             if (!Owned || !kb.mKey.wasPressedThisFrame) return;

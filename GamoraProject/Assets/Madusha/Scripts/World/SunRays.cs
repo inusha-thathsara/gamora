@@ -40,7 +40,7 @@ namespace Gamora.Madusha
             _rays1 = Img("Rays1", Rays(11), 2400f, ray1);
             _rays2 = Img("Rays2", Rays(37), 1800f, ray2);
             _glow = Img("Glow", Glow(), moon ? 520f : 700f, glow);
-            if (moon) _disc = Img("Moon", Moon(), 120f, new Color(0.95f, 0.97f, 1f, 0f));
+            if (moon) _disc = Img("Moon", Moon(), 135f, new Color(0.92f, 0.95f, 1f, 0f));
             _ghosts = new RawImage[GhostAt.Length];
             for (int i = 0; i < GhostAt.Length; i++) _ghosts[i] = Img("Ghost" + i, i % 2 == 0 ? Ring() : Glow(), GhostSize[i], new Color(GhostCol[i].r, GhostCol[i].g, GhostCol[i].b, 0f));
         }
@@ -70,22 +70,22 @@ namespace Gamora.Madusha
                 bool onScreen = vp.z > 0f && vp.x > -0.1f && vp.x < 1.1f && vp.y > -0.1f && vp.y < 1.1f;
                 var dc = _disc.color; dc.a = onScreen ? strength * Mathf.Lerp(0.55f, 1f, _occl) : 0f; _disc.color = dc;
             }
-            float rayK = moon ? 0.45f : 1f;
+            float rayK = moon ? 0.16f : 1f;                                       // moonlight: soft beams, not a sunburst
 
             var size = _root.rect.size;
             var p = new Vector2(vp.x * size.x, vp.y * size.y);
             var centre = size * 0.5f;
             float pulse = 1f + Mathf.Sin(Time.time * 0.9f) * 0.04f;
 
-            Place(_haze, p, a * 0.35f, 1f);
+            Place(_haze, p, a * (moon ? 0.12f : 0.35f), 1f);
             Place(_rays1, p, a * 0.55f * _occl * rayK, pulse);
             Place(_rays2, p, a * 0.4f * _occl * rayK, 1f / pulse);
-            Place(_glow, p, a * 0.9f * Mathf.Lerp(0.5f, 1f, _occl) * (moon ? 0.7f : 1f), pulse);
+            Place(_glow, p, a * 0.9f * Mathf.Lerp(0.5f, 1f, _occl) * (moon ? 0.45f : 1f), pulse);
             if (_disc != null) _disc.rectTransform.anchoredPosition = p;
             _rays1.rectTransform.localRotation = Quaternion.Euler(0f, 0f, Time.time * 2.2f);
             _rays2.rectTransform.localRotation = Quaternion.Euler(0f, 0f, -Time.time * 1.4f + 17f);
             for (int i = 0; i < _ghosts.Length; i++)
-                Place(_ghosts[i], Vector2.LerpUnclamped(p, centre, GhostAt[i]), a * (moon ? 0.1f : 0.22f) * _occl, 1f);
+                Place(_ghosts[i], Vector2.LerpUnclamped(p, centre, GhostAt[i]), a * (moon ? 0f : 0.22f) * _occl, 1f);
         }
 
         static void Place(RawImage ri, Vector2 at, float alpha, float scale)
@@ -96,6 +96,7 @@ namespace Gamora.Madusha
         }
 
         // ---------------- generated textures ----------------
+        public static Texture2D GlowTexture() => Glow();
         static Texture2D Glow()
         {
             if (_glowTex != null) return _glowTex;

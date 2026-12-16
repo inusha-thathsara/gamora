@@ -14,15 +14,17 @@ namespace Gamora.Madusha
         public static TorchBattery I { get; private set; }
         [Range(0f, 1f)] public float charge = 0.6f;
         [Tooltip("How long one full battery lasts with the torch on (seconds).")]
-        public float secondsPerBattery = 180f;
+        public float secondsPerBattery = 150f;                 // ~2.5 minutes of torch-on per battery
+        public static float Carry = -1f;                          // charge carried from one area to the next
+        public static void ResetCarry() => Carry = -1f;
 
         PlayerEquipment _eq; Light _light; float _baseIntensity = -1f;
         bool _warnedLow; float _lastDeadMsg = -10f;
 
         public int Percent => Mathf.RoundToInt(charge * 100f);
 
-        void Awake() { I = this; }
-        void OnDestroy() { if (I == this) I = null; }
+        void Awake() { I = this; if (Carry >= 0f) charge = Carry; secondsPerBattery = 150f; }
+        void OnDestroy() { if (I == this) I = null; Carry = charge; }
 
         void Start()
         {

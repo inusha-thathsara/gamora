@@ -23,6 +23,14 @@ namespace Gamora.Madusha
         {
             if (player == null) { var p = FindAnyObjectByType<Gamora.Player.PlayerStats>(); if (p) player = p.transform; }
             if (glow) _baseIntensity = glow.intensity;
+            // the same soft glowing eyes as everywhere else: hide the plain eye mesh, add the glow on it
+            if (eyes != null)
+                foreach (var e in eyes)
+                {
+                    if (e == null) continue;
+                    foreach (var r in e.GetComponents<Renderer>()) r.enabled = false;
+                    StoryFX.EyeGlow(e, Vector3.zero, 0.36f);
+                }
             StartCoroutine(Blink());
         }
 

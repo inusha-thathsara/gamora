@@ -43,7 +43,7 @@ namespace Gamora.Madusha
     {
         static bool Over(RectTransform r) { var m = Mouse.current; return m != null && RectTransformUtility.RectangleContainsScreenPoint(r, m.position.ReadValue(), null); }
         static bool Click() { var m = Mouse.current; return m != null && m.leftButton.wasPressedThisFrame; }
-        static bool Esc() { var k = Keyboard.current; return k != null && k.escapeKey.wasPressedThisFrame; }
+        static bool Esc() { var k = Keyboard.current; bool e = k != null && k.escapeKey.wasPressedThisFrame; if (e) StoryFX.SwallowEscape(); return e; }
 
         public static void Shock(float dmg, string msg)
         {
