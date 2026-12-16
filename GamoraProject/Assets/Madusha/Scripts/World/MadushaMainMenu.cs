@@ -118,7 +118,7 @@ namespace Gamora.Madusha
         }
 
         // ---------------- actions ----------------
-        void NewGame() { if (!_busy) { GameSave.Clear(); MadushaWorldFlow.ForgetVisited(); TorchBattery.ResetCarry(); StartCoroutine(Leave(true)); } }
+        void NewGame() { if (!_busy) { GameSave.Clear(); MadushaWorldFlow.ForgetVisited(); TorchBattery.ResetCarry(); MadushaJournal.Clear(); ObjectiveGuide.ResetHidden(); StartCoroutine(Leave(true)); } }
         void ContinueGame() { if (!_busy) { _continue = true; StartCoroutine(Leave(true)); } }
         bool _continue;
         void Quit() { if (!_busy) StartCoroutine(Leave(false)); }

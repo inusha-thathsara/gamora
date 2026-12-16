@@ -32,7 +32,13 @@ namespace Gamora.Madusha
             public List<string> brokenCrystals = new();
             public List<string> quest = new();          // QuestState flags right now ("TowerActivated=1")
             public int mapOwned = -1;                    // the island map in your hands
+            public int flareMask = -1;                   // which helipad flares burn (bit per flare)
+            public float holdLeft = -1f;                 // seconds left on HELICOPTER INBOUND (0 = it was already landing)
+            public List<int> campBatteries = new();      // night batteries already taken (by index)
         }
+
+        static readonly FieldInfo PitchField = typeof(FirstPersonController).GetField("_pitch", BindingFlags.Instance | BindingFlags.NonPublic);
+        static readonly FieldInfo PivotField = typeof(FirstPersonController).GetField("cameraPivot", BindingFlags.Instance | BindingFlags.NonPublic);
 
         public static bool Resuming { get; private set; }
         static Snapshot _pending;
@@ -153,16 +159,24 @@ namespace Gamora.Madusha
         // ------------------------------------------------------------------ save
         public void Save()
         {
+            if (Benchmark.Running) return;                             // a benchmark run never touches your save
             if (_fpc == null || _stats == null || _stats.IsDead || QuestState.Escaped) return;
             var s = new Snapshot { scene = SceneManager.GetActiveScene().name };
             s.pos = _fpc.transform.position; s.yaw = _fpc.transform.eulerAngles.y;
-            var cam = Camera.main; if (cam != null && cam.transform.IsChildOf(_fpc.transform)) s.pitch = cam.transform.localEulerAngles.x;
+            if (PitchField != null) s.pitch = (float)PitchField.GetValue(_fpc);   // the controller's own look angle
+            else { var cam = Camera.main; if (cam != null && cam.transform.IsChildOf(_fpc.transform)) s.pitch = Mathf.DeltaAngle(0f, cam.transform.localEulerAngles.x); }
             s.hp = _stats.Health; s.stamina = _stats.Stamina; s.hunger = _stats.Hunger;
             if (TorchBattery.I != null) s.torch = TorchBattery.I.charge;
             if (_inv != null) foreach (var kv in _inv.Items) s.items.Add(kv.Key + "=" + kv.Value);
             foreach (var (key, c) in _pickups) if (Taken(c)) s.taken.Add(key);
             var tower = FindAnyObjectByType<TowerRepairController>(); if (tower != null) s.towerStep = (int)tower.CurrentStep;
-            if (SceneManager.GetActiveScene().name == "ArmyCamp") s.flares = RescueFlow.FlaresLit;
+            if (SceneManager.GetActiveScene().name == "ArmyCamp")
+            {
+                s.flares = RescueFlow.FlaresLit;
+                s.flareMask = RescueFlow.LitMask();
+                s.holdLeft = CampNight.HoldOut ? CampNight.HoldLeft : (RescueFlow.RescueStarted ? 0f : -1f);
+                for (int i = 0; i < CampNight.Batteries.Count; i++) { var b = CampNight.Batteries[i]; if (b == null || b.Taken) s.campBatteries.Add(i); }
+            }
             var sl = FindAnyObjectByType<SymbolLock>(); if (sl != null) { s.lockInserted = sl.Inserted; s.lockSolved = sl.Solved; }
             var door = FindAnyObjectByType<CrystalDoor>(); if (door != null) s.doorOpen = door.IsOpen;
             foreach (var pc in FindObjectsByType<PuzzleCrystal>()) if (pc.IsLit) s.brokenCrystals.Add(pc.gameObject.name + "@" + Key3(pc));
@@ -181,7 +195,8 @@ namespace Gamora.Madusha
             if (cc) cc.enabled = false;
             _fpc.transform.SetPositionAndRotation(s.pos + Vector3.up * 0.05f, Quaternion.Euler(0f, s.yaw, 0f));
             if (cc) cc.enabled = true;
-            var cam = Camera.main; if (cam != null && cam.transform.IsChildOf(_fpc.transform)) cam.transform.localRotation = Quaternion.Euler(s.pitch, 0f, 0f);
+            Look(s);
+            if (!_fpc.enabled) StartCoroutine(LookWhenControl(s));                    // a cutscene still running: set it again after
             // how you were
             if (s.hp > 0f) Set(_stats, "Health", Mathf.Min(s.hp, _stats.MaxHealth));
             if (s.stamina >= 0f) Set(_stats, "Stamina", Mathf.Min(s.stamina, _stats.MaxStamina));
@@ -223,14 +238,32 @@ namespace Gamora.Madusha
                 typeof(TowerRepairController).GetMethod("ApplyVisualState", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public)?.Invoke(tower, null);
                 QuestState.NotifyChanged();
             }
-            // the flares
-            if (s.flares > 0)
-                for (int i = 0; i < s.flares && i < RescueFlow.Flares.Count; i++)
-                {
-                    var f = RescueFlow.Flares[i] != null ? RescueFlow.Flares[i].GetComponent<RescueFlare>() : null;
-                    if (f != null && !f.Lit) { f.Interact(_fpc.gameObject); yield return new WaitForSeconds(0.2f); }
-                }
+            // the night: batteries already taken stay taken
+            if (s.campBatteries != null && s.campBatteries.Count > 0) CampNight.RestoreTaken(s.campBatteries);
+            // the flares: the same ones burn again, quietly, and the rescue countdown carries on from where it was
+            int mask = s.flareMask >= 0 ? s.flareMask : (s.flares > 0 ? (1 << Mathf.Min(s.flares, 3)) - 1 : 0);
+            if (mask != 0 && RescueFlow.I != null) RescueFlow.I.Restore(mask, s.holdLeft);
             MadushaScreenFX.I.Message("...where was I.", 2f);
+        }
+
+        void Look(Snapshot s)
+        {
+            float pitch = Mathf.Clamp(Mathf.DeltaAngle(0f, s.pitch), -85f, 85f);
+            if (PitchField != null) PitchField.SetValue(_fpc, pitch);                 // otherwise the controller snaps it back next frame
+            var pivot = PivotField != null ? PivotField.GetValue(_fpc) as Transform : null;
+            if (pivot == null) { var cam = Camera.main; if (cam != null && cam.transform.IsChildOf(_fpc.transform)) pivot = cam.transform; }
+            if (pivot != null) pivot.localRotation = Quaternion.Euler(pitch, 0f, 0f);
+        }
+
+        IEnumerator LookWhenControl(Snapshot s)
+        {
+            for (float t = 0; t < 30f && _fpc != null && !_fpc.enabled; t += Time.unscaledDeltaTime) yield return null;
+            if (_fpc == null || !_fpc.enabled) yield break;
+            var cc = _fpc.GetComponent<CharacterController>();
+            if (cc) cc.enabled = false;
+            _fpc.transform.SetPositionAndRotation(s.pos + Vector3.up * 0.05f, Quaternion.Euler(0f, s.yaw, 0f));
+            if (cc) cc.enabled = true;
+            Look(s);
         }
 
         static IEnumerator TowerTo(TowerRepairController tower, TowerRepairStep step)

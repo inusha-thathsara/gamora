@@ -22,8 +22,23 @@ namespace Gamora.Madusha
         public static float HoldLeft { get; private set; }
         public static readonly List<CampBattery> Batteries = new();
 
+        static readonly HashSet<int> _resumeTaken = new();
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void Reset() { I = null; HoldOut = false; HoldLeft = 0f; Batteries.Clear(); }
+        static void Reset() { I = null; HoldOut = false; HoldLeft = 0f; Batteries.Clear(); _resumeTaken.Clear(); }
+
+        /// <summary>Continue: the night batteries you already took don't come back.</summary>
+        public static void RestoreTaken(IEnumerable<int> taken)
+        {
+            _resumeTaken.Clear(); foreach (var i in taken) _resumeTaken.Add(i);
+            if (Batteries.Count > 0) RemoveTaken();                  // already placed: take them away now
+        }
+
+        static void RemoveTaken()
+        {
+            foreach (var i in _resumeTaken) if (i >= 0 && i < Batteries.Count && Batteries[i] != null) Batteries[i].Remove();
+            _resumeTaken.Clear();
+        }
 
         static readonly Color AmbNight = new Color(0.012f, 0.014f, 0.02f);
         static readonly Color FogNight = new Color(0.008f, 0.01f, 0.014f);
@@ -36,7 +51,7 @@ namespace Gamora.Madusha
         TextMeshProUGUI _timer; Canvas _timerCanvas;
 
         void Awake() { I = this; }
-        void OnDestroy() { if (I == this) I = null; HoldOut = false; }
+        void OnDestroy() { if (I == this) { I = null; Batteries.Clear(); _resumeTaken.Clear(); } HoldOut = false; }
 
         /// <summary>Called by RescueFlow once the arrival cutscene is over and you have control.</summary>
         public void Begin()
@@ -124,7 +139,7 @@ namespace Gamora.Madusha
                 }
             }
             if (_walker == null || _walker.Active || _fpc == null || _stats == null) return;
-            if (_stats.IsDead || !_fpc.enabled || QuestState.Escaped) return;
+            if (_stats.IsDead || !_fpc.enabled || QuestState.Escaped || Benchmark.Running) return;
             if (Time.time < _nextHunt) return;
             _nextHunt = float.MaxValue;
             bool torchOk = TorchBattery.I == null || TorchBattery.I.charge > 0.01f;
@@ -141,7 +156,7 @@ namespace Gamora.Madusha
         void PlaceBatteries()
         {
             Batteries.Clear();
-            Vector3 from = _fpc != null ? _fpc.transform.position : Vector3.zero;
+            Vector3 from = new Vector3(0f, 1.15f, 41.5f);            // the camp's north edge (where the night starts): same spots every time
             var tents = new List<Transform>();
             var dress = GameObject.Find("MadushaDressing");
             var tr = dress != null ? dress.transform.Find("Tents") : null;
@@ -170,6 +185,7 @@ namespace Gamora.Madusha
                 var go = new GameObject("CampBattery"); go.transform.position = s + Vector3.up * 0.05f;
                 Batteries.Add(go.AddComponent<CampBattery>());
             }
+            if (_resumeTaken.Count > 0) RemoveTaken();
         }
 
         /// <summary>For the objective marker: the torch is low and there is still a battery lying around.</summary>
@@ -214,6 +230,9 @@ namespace Gamora.Madusha
         }
 
         void Update() { if (!Taken && _glint != null) _glint.intensity = Mathf.PingPong(Time.time * 0.8f, 0.6f) + 0.15f; }
+
+        /// <summary>Continue: it was already picked up before.</summary>
+        public void Remove() { Taken = true; Destroy(gameObject); }
 
         public void Interact(GameObject interactor)
         {
@@ -285,15 +304,8 @@ namespace Gamora.Madusha
             }
             var lg = new GameObject("Eyes"); lg.transform.SetParent(root.transform, false); lg.transform.localPosition = new Vector3(0f, headY, 0.4f);
             w._eyes = lg.AddComponent<Light>(); w._eyes.type = LightType.Point; w._eyes.range = 4.5f; w._eyes.intensity = 3f; w._eyes.color = new Color(1f, 0.08f, 0.05f); w._eyes.shadows = LightShadows.None;
-            // two burning red eyes you can see from across the camp
-            var eyeMat = StoryFX.Unlit(new Color(1f, 0.1f, 0.05f) * 4f);
-            for (int e = -1; e <= 1; e += 2)
-            {
-                var ball = GameObject.CreatePrimitive(PrimitiveType.Sphere); Destroy(ball.GetComponent<Collider>());
-                ball.name = "Eye"; ball.transform.SetParent(root.transform, false);
-                ball.transform.localPosition = new Vector3(e * 0.075f, headY + 0.02f, 0.22f); ball.transform.localScale = Vector3.one * 0.065f;
-                var br = ball.GetComponent<Renderer>(); if (eyeMat != null) br.sharedMaterial = eyeMat; br.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            }
+            // two burning red eyes you can see from across the camp: white-hot cores in a soft red glow
+            for (int e = -1; e <= 1; e += 2) StoryFX.EyeGlow(root.transform, new Vector3(e * 0.085f, headY + 0.02f, 0.24f), 0.34f);
             w._rends = root.GetComponentsInChildren<Renderer>();
             var steps = StoryFX.Sfx("walker_steps");
             if (steps != null) { w._steps = StoryFX.Loop(root, steps, 0f, true); w._steps.minDistance = 3f; w._steps.maxDistance = 35f; w._steps.Pause(); }
@@ -601,12 +613,7 @@ namespace Gamora.Madusha
             var p = new Pair { t = new GameObject("Eyes").transform };
             p.t.SetParent(transform, false);
             var rs = new List<Renderer>();
-            for (int e = -1; e <= 1; e += 2)
-            {
-                var s = GameObject.CreatePrimitive(PrimitiveType.Sphere); Destroy(s.GetComponent<Collider>());
-                s.transform.SetParent(p.t, false); s.transform.localPosition = new Vector3(e * 0.08f, 0f, 0f); s.transform.localScale = Vector3.one * 0.06f;
-                var r = s.GetComponent<Renderer>(); if (_mat != null) r.sharedMaterial = _mat; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; rs.Add(r);
-            }
+            for (int e = -1; e <= 1; e += 2) { var r = StoryFX.EyeGlow(p.t, new Vector3(e * 0.09f, 0f, 0f), 0.32f); if (r != null) rs.Add(r); }
             p.r = rs.ToArray();
             p.l = p.t.gameObject.AddComponent<Light>(); p.l.type = LightType.Point; p.l.color = new Color(1f, 0.08f, 0.04f); p.l.range = 2f; p.l.intensity = 0f; p.l.shadows = LightShadows.None;
             p.life = Random.Range(0f, 6f); p.open = 0f;

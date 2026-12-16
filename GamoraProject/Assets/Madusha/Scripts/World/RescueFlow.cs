@@ -47,9 +47,20 @@ namespace Gamora.Madusha
         public static bool Pending { get; private set; }
         public static int FlaresLit { get; private set; }
         public static readonly List<Transform> Flares = new();
+        public static RescueFlow I { get; private set; }
+        /// <summary>The third flare is lit and the helicopter is on its way (or already landing).</summary>
+        public static bool RescueStarted => I != null && I._rescueStarted;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void Reset() { Pending = false; FlaresLit = 0; Flares.Clear(); }
+        static void Reset() { Pending = false; FlaresLit = 0; Flares.Clear(); I = null; }
+
+        /// <summary>Which flares burn, one bit per flare (for the save).</summary>
+        public static int LitMask()
+        {
+            int m = 0;
+            for (int i = 0; i < Flares.Count; i++) { var f = Flares[i] != null ? Flares[i].GetComponent<RescueFlare>() : null; if (f != null && f.Lit) m |= 1 << i; }
+            return m;
+        }
 
         /// <summary>Called when the Army Camp loads after the tower was activated (before the team's Start runs).</summary>
         public static void Begin(GameObject host)
@@ -69,6 +80,39 @@ namespace Gamora.Madusha
         GameObject _heli; GameObject _figure; Vector3 _pad; bool _treeDone, _strikeDone, _lanternDone, _ended, _batteryLine;
         float _nextFlash; CampNight _night; AudioSource HoldMusic;
         const float HoldOutSeconds = 60f;
+        bool _rescueStarted; float _resumeHold = -1f;
+
+        void Awake() { I = this; }
+
+        /// <summary>Continue: the flares that were burning burn again (no sounds, no story beats replayed) and the
+        /// helicopter countdown picks up with the time that was left, instead of starting over.</summary>
+        public void Restore(int mask, float holdLeft)
+        {
+            for (int i = 0; i < Flares.Count; i++)
+            {
+                if ((mask & (1 << i)) == 0) continue;
+                var f = Flares[i] != null ? Flares[i].GetComponent<RescueFlare>() : null;
+                if (f != null && !f.Lit) f.LightQuiet();
+            }
+            int n = 0; foreach (var t in Flares) if (t != null && t.GetComponent<RescueFlare>().Lit) n++;
+            FlaresLit = n;
+            if (n >= 1) { _treeDone = true; _lanternDone = true; }       // those moments already happened
+            if (n >= 2) _strikeDone = true;
+            if (n >= 3 && !_rescueStarted)
+            {
+                _resumeHold = holdLeft < 0f ? HoldOutSeconds : Mathf.Clamp(holdLeft, 6f, HoldOutSeconds);
+                BeginRescue();
+            }
+        }
+
+        void BeginRescue()
+        {
+            if (_rescueStarted) return;
+            _rescueStarted = true;
+            StartCoroutine(HoldOutMusic());                           // the score starts the moment the third flare catches
+            Fence(24f);                                               // from here on you stay by the helipad
+            StartCoroutine(StartRescue());
+        }
 
         IEnumerator Start()
         {
@@ -98,13 +142,13 @@ namespace Gamora.Madusha
             PlaceFlares();
             while (!_fpc.enabled) yield return null;                 // after the arrival cutscene
             yield return new WaitForSeconds(1f);
-            _fx.Message("They need to see the helipad - light the three flares!", 3.5f);
+            if (FlaresLit < 3) _fx.Message("They need to see the helipad - light the three flares!", 3.5f);
             if (!resumed && TorchBattery.I != null) TorchBattery.I.charge = Mathf.Min(TorchBattery.I.charge, 0.07f);   // ...and of course the torch is nearly dead
             _nextFlash = Time.time + 4f;
             _night = gameObject.AddComponent<CampNight>(); _night.Begin();      // the lights die, batteries, the Walker
         }
 
-        void OnDestroy() { if (_finale != null) { _finale.OnBoarding -= Boarding; _finale.OnEscaped -= Escaped; _finale.OnExtractionFailed -= Failed; } }
+        void OnDestroy() { if (I == this) I = null; if (_finale != null) { _finale.OnBoarding -= Boarding; _finale.OnEscaped -= Escaped; _finale.OnExtractionFailed -= Failed; } }
 
         void Release() { Pending = false; QuestState.TowerActivated = true; if (_finale != null && !_finale.enabled) _finale.enabled = true; }
 
@@ -138,9 +182,7 @@ namespace Gamora.Madusha
             FlaresLit++;
             if (FlaresLit < 3) { _fx.Message($"Flare lit ({FlaresLit}/3).", 2f); return; }
             _fx.Message("All three flares are burning. Listen... rotors!", 3f);
-            StartCoroutine(HoldOutMusic());                           // the score starts the moment the third flare catches
-            Fence(24f);                                               // from here on you stay by the helipad
-            StartCoroutine(StartRescue());
+            BeginRescue();
         }
 
         /// <summary>An invisible ring around the helipad: the last stand happens here, not in the houses.</summary>
@@ -177,9 +219,11 @@ namespace Gamora.Madusha
         {
             yield return new WaitForSeconds(1.5f);
             Pending = false;
-            // 60 seconds: the helicopter circles in out of the storm while the Walker comes at you more and more
-            if (_night != null) _night.StartHoldOut(HoldOutSeconds);
-            yield return HeliInbound(HoldOutSeconds);
+            for (float w = 0; w < 15f && _night == null; w += Time.deltaTime) yield return null;   // Continue: wait for the night to set up
+            float hold = _resumeHold > 0f ? _resumeHold : HoldOutSeconds;
+            // 60 seconds (or what was left): the helicopter circles in out of the storm while the Walker comes at you more and more
+            if (_night != null) _night.StartHoldOut(hold);
+            yield return HeliInbound(hold);
             if (_night != null) _night.EndNight();
             _fx.Message("It's coming down - get to the helipad!", 3f);
 
@@ -504,13 +548,7 @@ namespace Gamora.Madusha
         {
             var g = new GameObject("EndEyes"); g.transform.position = at;
             var d = lookAt - at; if (d.sqrMagnitude > 0.01f) g.transform.rotation = Quaternion.LookRotation(d);
-            var m = StoryFX.Unlit(new Color(1f, 0.08f, 0.04f) * 4f);
-            for (int e = -1; e <= 1; e += 2)
-            {
-                var s = GameObject.CreatePrimitive(PrimitiveType.Sphere); Destroy(s.GetComponent<Collider>());
-                s.transform.SetParent(g.transform, false); s.transform.localPosition = new Vector3(e * 0.09f, 0f, 0f); s.transform.localScale = Vector3.one * 0.09f;
-                var r = s.GetComponent<Renderer>(); if (m != null) r.sharedMaterial = m; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            }
+            for (int e = -1; e <= 1; e += 2) StoryFX.EyeGlow(g.transform, new Vector3(e * 0.1f, 0f, 0f), 0.4f);
             var l = g.AddComponent<Light>(); l.type = LightType.Point; l.color = new Color(1f, 0.08f, 0.04f); l.range = 3f; l.intensity = 2.5f; l.shadows = LightShadows.None;
             return g;
         }
@@ -749,7 +787,7 @@ namespace Gamora.Madusha
         public RescueFlow flow;
         public bool Lit { get; private set; }
         public string PromptText => Lit ? string.Empty : "Light the flare";
-        Light _light;
+        Light _light; bool _glowOnStart;
 
         void Start()
         {
@@ -759,6 +797,15 @@ namespace Gamora.Madusha
             var col = body.GetComponent<CapsuleCollider>(); if (col != null) { col.radius = 4f; col.height = 8f; }   // easy to aim at
             var lg = new GameObject("Glow"); lg.transform.SetParent(transform, false); lg.transform.localPosition = Vector3.up * 0.8f;
             _light = lg.AddComponent<Light>(); _light.type = LightType.Point; _light.color = new Color(1f, 0.25f, 0.15f); _light.range = 2.5f; _light.intensity = 0.6f; _light.shadows = LightShadows.None;
+            if (_glowOnStart) Burn(false);
+        }
+
+        /// <summary>Continue: burning again as it was, without counting it, the spark sound or the story beats.</summary>
+        public void LightQuiet()
+        {
+            if (Lit) return;
+            Lit = true;
+            if (_light != null) Burn(false); else _glowOnStart = true;
         }
 
         void Update()
@@ -771,9 +818,15 @@ namespace Gamora.Madusha
         {
             if (Lit) return;
             Lit = true;
-            _light.range = 16f; _light.intensity = 6f;
+            Burn(true);
+            if (flow != null) flow.FlareLit();
+        }
+
+        void Burn(bool spark)
+        {
+            if (_light != null) { _light.range = 16f; _light.intensity = 6f; }
             StoryFX.Loop(gameObject, StoryFX.Hiss("FlareHiss"), 0.45f, true);
-            AudioLibrary.Play2D("Tower/sfx_electric_spark", 0.5f, 1.4f, 1.5f);
+            if (spark) AudioLibrary.Play2D("Tower/sfx_electric_spark", 0.5f, 1.4f, 1.5f);
             var ps = new GameObject("Sparks").AddComponent<ParticleSystem>(); ps.transform.SetParent(transform, false); ps.transform.localPosition = Vector3.up * 0.45f;
             ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
             var main = ps.main; main.startLifetime = 0.9f; main.startSpeed = 2.2f; main.startSize = 0.07f; main.startColor = new Color(1f, 0.4f, 0.2f); main.simulationSpace = ParticleSystemSimulationSpace.World; main.gravityModifier = 0.6f;
@@ -782,7 +835,6 @@ namespace Gamora.Madusha
             var mat = Resources.Load<Material>(MadushaWorldFlow.Folder + "RainDrop"); if (mat != null) ps.GetComponent<ParticleSystemRenderer>().sharedMaterial = mat;
             ps.transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
             ps.Play();
-            if (flow != null) flow.FlareLit();
         }
     }
 

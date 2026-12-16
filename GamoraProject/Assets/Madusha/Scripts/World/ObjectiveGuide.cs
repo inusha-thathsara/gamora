@@ -20,6 +20,7 @@ namespace Gamora.Madusha
     public class ObjectiveGuide : MonoBehaviour
     {
         static bool _hidden;
+        public static void ResetHidden() => _hidden = false;         // New Game: the guide is on again
         FirstPersonController _fpc; Camera _cam; Gamora.Inventory.Inventory _inv;
         RectTransform _canvasRect, _marker, _arrow; TextMeshProUGUI _label; CanvasGroup _group;
         Transform _target; string _text = ""; float _nextSearch; string _scene;

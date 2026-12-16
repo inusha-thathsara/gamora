@@ -17,7 +17,7 @@ namespace Gamora.Madusha
         AudioSource _src; CanvasGroup _group; TextMeshProUGUI _speaker, _line; Coroutine _current;
         readonly System.Collections.Generic.Dictionary<AudioSource, Duck> _ducked = new(); float _duck = 1f;
         /// <summary>How quiet every other sound gets while someone speaks.</summary>
-        public const float DuckTo = 0.28f;
+        public const float DuckTo = 0.2f;
 
         public static MadushaVoice I
         {

@@ -631,7 +631,6 @@ namespace Gamora.Madusha
             {
                 Place("SandbagWall", _console.transform.position, 3f, 4.5f, root, mid, true);
                 Place("SandbagWall", _console.transform.position, 3f, 4.5f, root, mid, true);
-                Place("SatDish", _console.transform.position, 4.5f, 7f, root, mid);
             }
             Place("WarningSign", mid, 5f, 9f, root, mid, true);
             Place("SandbagWall", mid, 6f, 10f, root, mid, true);

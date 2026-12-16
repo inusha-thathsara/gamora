@@ -232,6 +232,59 @@ namespace Gamora.Madusha
             }
         }
 
+        // ---------------- glowing eyes: a white-hot core in a soft red halo, always facing the camera ----------------
+        static Material _eyeMat; static Mesh _eyeQuad;
+        public static Renderer EyeGlow(Transform parent, Vector3 localPos, float size)
+        {
+            if (_eyeMat == null)
+            {
+                const int n = 128; var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+                var px = new Color32[n * n];
+                for (int y = 0; y < n; y++) for (int x = 0; x < n; x++)
+                {
+                    float dx = x / (n - 1f) * 2f - 1f, dy = y / (n - 1f) * 2f - 1f;
+                    float r = Mathf.Sqrt(dx * dx + dy * dy);
+                    float halo = Mathf.Pow(Mathf.Clamp01(1f - r), 2.4f);
+                    float inner = Mathf.Pow(Mathf.Clamp01(1f - r / 0.32f), 2f);
+                    float core = Mathf.Pow(Mathf.Clamp01(1f - r / 0.09f), 1.4f);
+                    var c = new Color(0.8f, 0.03f, 0.01f) * halo * 0.9f + new Color(1f, 0.18f, 0.05f) * inner + new Color(1f, 0.92f, 0.82f) * core;
+                    float a = Mathf.Clamp01(Mathf.Max(c.r, Mathf.Max(c.g, c.b)));
+                    var o = a > 0.001f ? c / a : Color.black;
+                    px[y * n + x] = new Color32((byte)(Mathf.Clamp01(o.r) * 255), (byte)(Mathf.Clamp01(o.g) * 255), (byte)(Mathf.Clamp01(o.b) * 255), (byte)(a * 255));
+                }
+                tex.SetPixels32(px); tex.Apply();
+                var sh = Shader.Find("Universal Render Pipeline/Particles/Unlit") ?? Shader.Find("Universal Render Pipeline/Unlit");
+                if (sh == null) return null;
+                var m = new Material(sh) { name = "EyeGlow" };
+                m.SetTexture("_BaseMap", tex); m.SetColor("_BaseColor", new Color(1.7f, 1.7f, 1.7f, 1f));
+                m.SetFloat("_Surface", 1f); m.SetFloat("_Blend", 2f); m.SetFloat("_Cull", 0f);
+                m.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha); m.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.One); m.SetFloat("_ZWrite", 0f);
+                m.SetOverrideTag("RenderType", "Transparent"); m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT"); m.renderQueue = 3100;
+                _eyeMat = m;
+                _eyeQuad = new Mesh { name = "EyeQuad" };
+                _eyeQuad.vertices = new[] { new Vector3(-0.5f, -0.5f, 0f), new Vector3(0.5f, -0.5f, 0f), new Vector3(-0.5f, 0.5f, 0f), new Vector3(0.5f, 0.5f, 0f) };
+                _eyeQuad.uv = new[] { new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 1), new Vector2(1, 1) };
+                _eyeQuad.colors = new[] { Color.white, Color.white, Color.white, Color.white };
+                _eyeQuad.triangles = new[] { 0, 2, 1, 2, 3, 1 };
+                _eyeQuad.RecalculateBounds();
+            }
+            var g = new GameObject("EyeGlow");
+            g.transform.SetParent(parent, false); g.transform.localPosition = localPos;
+            var ls = parent != null ? parent.lossyScale : Vector3.one;
+            float sx = Mathf.Abs(ls.x) > 1e-4f ? Mathf.Abs(ls.x) : 1f, sy = Mathf.Abs(ls.y) > 1e-4f ? Mathf.Abs(ls.y) : 1f;
+            g.transform.localScale = new Vector3(size * 1.5f / sx, size / sy, 1f);          // a little wider than tall
+            g.AddComponent<MeshFilter>().sharedMesh = _eyeQuad;
+            var mr = g.AddComponent<MeshRenderer>(); mr.sharedMaterial = _eyeMat;
+            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; mr.receiveShadows = false;
+            g.AddComponent<FaceCamera>();
+            return mr;
+        }
+
+        class FaceCamera : MonoBehaviour
+        {
+            void LateUpdate() { var c = Camera.main; if (c != null) transform.rotation = c.transform.rotation; }
+        }
+
         // ---------------- fire (hurts if you walk into it) ----------------
         static Material _fireMat; static Texture2D _soft;
         static Material FireMat()

@@ -14,6 +14,9 @@ namespace Gamora.Madusha
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetOnPlay() => _notes.Clear();
 
+        /// <summary>New Game: the next player starts with an empty journal.</summary>
+        public static void Clear() => _notes.Clear();
+
         /// <summary>Adds the note (once). Returns true if it was new.</summary>
         public static bool Add(string title, string body, string[] symbols)
         {

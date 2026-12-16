@@ -30,7 +30,7 @@ namespace Gamora.Madusha
         /// <summary>Called by MadushaWorldFlow when a story scene starts.</summary>
         public static void OnSceneStarted(string scene, IEnumerable<string> visited)
         {
-            if (System.Array.IndexOf(Story, scene) < 0) return;
+            if (System.Array.IndexOf(Story, scene) < 0 || Benchmark.Running) return;
             if (QuestState.Escaped) { Clear(); return; }                        // finished: nothing to continue
             var sb = new StringBuilder(scene).Append('|');
             foreach (var f in QuestFields()) if (f.FieldType == typeof(bool)) sb.Append(f.Name).Append('=').Append((bool)f.GetValue(null) ? 1 : 0).Append(';');
@@ -80,6 +80,7 @@ namespace Gamora.Madusha
 
         static void Capture()
         {
+            if (Benchmark.Running) return;
             var cam = Camera.main;
             if (cam == null || !cam.isActiveAndEnabled) return;
             if (System.Array.IndexOf(Story, Area) < 0 || System.IO.File.Exists(ShotPath(Area))) return;   // one fixed picture per area
