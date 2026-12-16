@@ -48,8 +48,9 @@ namespace Gamora.Madusha
         public static int FlaresLit { get; private set; }
         public static readonly List<Transform> Flares = new();
         public static RescueFlow I { get; private set; }
-        /// <summary>The third flare is lit and the helicopter is on its way (or already landing).</summary>
-        public static bool RescueStarted => I != null && I._rescueStarted;
+        /// <summary>Seconds still to defend the pad, or -1 before the third flare and 0 during landing.</summary>
+        public static float RemainingForSave => I == null || !I._rescueStarted ? -1f
+            : CampNight.HoldOut ? CampNight.HoldLeft : I._pendingHold;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void Reset() { Pending = false; FlaresLit = 0; Flares.Clear(); I = null; }
@@ -80,7 +81,9 @@ namespace Gamora.Madusha
         GameObject _heli; GameObject _figure; Vector3 _pad; bool _treeDone, _strikeDone, _lanternDone, _ended, _batteryLine;
         float _nextFlash; CampNight _night; AudioSource HoldMusic;
         const float HoldOutSeconds = 60f;
-        bool _rescueStarted; float _resumeHold = -1f;
+        bool _rescueStarted;
+        // During the flare animation the HUD timer does not exist yet. Zero means landing.
+        float _pendingHold = HoldOutSeconds;
 
         void Awake() { I = this; }
 
@@ -100,7 +103,7 @@ namespace Gamora.Madusha
             if (n >= 2) _strikeDone = true;
             if (n >= 3 && !_rescueStarted)
             {
-                _resumeHold = holdLeft < 0f ? HoldOutSeconds : Mathf.Clamp(holdLeft, 6f, HoldOutSeconds);
+                _pendingHold = holdLeft < 0f ? HoldOutSeconds : Mathf.Min(holdLeft, HoldOutSeconds);
                 BeginRescue();
             }
         }
@@ -220,10 +223,11 @@ namespace Gamora.Madusha
             yield return new WaitForSeconds(1.5f);
             Pending = false;
             for (float w = 0; w < 15f && _night == null; w += Time.deltaTime) yield return null;   // Continue: wait for the night to set up
-            float hold = _resumeHold > 0f ? _resumeHold : HoldOutSeconds;
+            float hold = _pendingHold;
             // 60 seconds (or what was left): the helicopter circles in out of the storm while the Walker comes at you more and more
-            if (_night != null) _night.StartHoldOut(hold);
+            if (_night != null && hold > 0f) _night.StartHoldOut(hold);
             yield return HeliInbound(hold);
+            _pendingHold = 0f;
             if (_night != null) _night.EndNight();
             _fx.Message("It's coming down - get to the helipad!", 3f);
 
@@ -265,7 +269,7 @@ namespace Gamora.Madusha
 
             const float approachTime = 9f;
             float radius = 95f, height = _pad.y + 42f, ang = Random.Range(0f, Mathf.PI * 2f);
-            bool said30 = false, said10 = false;
+            bool said30 = seconds < 30f, said10 = seconds < 10f;
             Vector3 lastPos = h.position;
             for (float t = 0; t < seconds; t += Time.deltaTime)
             {

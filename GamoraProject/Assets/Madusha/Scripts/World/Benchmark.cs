@@ -1,7 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 using Gamora.Core;
 using Gamora.Player;
@@ -44,17 +43,16 @@ namespace Gamora.Madusha
 
         void Start()
         {
+            if (Running || SceneManager.GetActiveScene().name != "MainMenu") return;
             // a file named run_benchmark in the project's Temp folder (or next to the .exe) starts a run by itself
             string flag = System.IO.Path.GetFullPath(System.IO.Path.Combine(Application.dataPath, "..", Application.isEditor ? "Temp" : "", "run_benchmark"));
             if (System.IO.File.Exists(flag)) { try { System.IO.File.Delete(flag); } catch { } StartCoroutine(Run()); }
         }
 
-        void Update()
+        public static void StartFromMenu()
         {
-            if (Running) return;
-            var kb = Keyboard.current;
-            // Shift+F8, so a stray F8 during someone's playthrough can't start it
-            if (kb != null && kb.f8Key.wasPressedThisFrame && (kb.leftShiftKey.isPressed || kb.rightShiftKey.isPressed)) StartCoroutine(Run());
+            if (_i != null && !Running && SceneManager.GetActiveScene().name == "MainMenu")
+                _i.StartCoroutine(_i.Run());
         }
 
         void OnGUI()
@@ -76,14 +74,40 @@ namespace Gamora.Madusha
 
         IEnumerator Run()
         {
-            Running = true;
             // keep the player's real save / Continue point safe
             string[] keys = { "LastSignal.Save", "LastSignal.State" };
             var backup = new Dictionary<string, string>();
             foreach (var k in keys) if (PlayerPrefs.HasKey(k)) backup[k] = PlayerPrefs.GetString(k);
             int vs = QualitySettings.vSyncCount, fr = Application.targetFrameRate;
-            QualitySettings.vSyncCount = 0; Application.targetFrameRate = -1;                   // uncapped, like "VSync off"
+            Running = true;
+            try
+            {
+                QualitySettings.vSyncCount = 0;
+                Application.targetFrameRate = -1;
+                // Advance here so exceptions in the sampler also unwind this finally block.
+                var sample = Measure();
+                while (sample.MoveNext()) yield return sample.Current;
+                yield return SceneManager.LoadSceneAsync("MainMenu");
+            }
+            finally
+            {
+                Running = false;
+                QualitySettings.vSyncCount = vs;
+                Application.targetFrameRate = fr;
+                QuestState.ResetAll();
+                foreach (var k in keys)
+                {
+                    if (backup.TryGetValue(k, out var value)) PlayerPrefs.SetString(k, value);
+                    else PlayerPrefs.DeleteKey(k);
+                }
+                PlayerPrefs.Save();
+            }
+            yield return new WaitForSecondsRealtime(8f);
+            if (!Running) _status = "";
+        }
 
+        IEnumerator Measure()
+        {
             var rep = new Report
             {
 #if UNITY_EDITOR
@@ -148,29 +172,40 @@ namespace Gamora.Madusha
             }
             rep.peakRamMiB = peak;
 
-            // write the results
-            string json = JsonUtility.ToJson(rep, true);
+            try
+            {
+                string json = JsonUtility.ToJson(rep, true);
 #if UNITY_EDITOR
-            string dir = System.IO.Path.GetFullPath(System.IO.Path.Combine(Application.dataPath, "..", "Logs"));
+                const string folder = "Logs";
 #else
-            string dir = System.IO.Path.GetFullPath(System.IO.Path.Combine(Application.dataPath, ".."));
+                const string folder = "";
 #endif
-            string path = System.IO.Path.Combine(dir, "LastSignal_bench.json");
-            try { System.IO.Directory.CreateDirectory(dir); System.IO.File.WriteAllText(path, json); }
-            catch { path = System.IO.Path.Combine(Application.persistentDataPath, "LastSignal_bench.json"); System.IO.File.WriteAllText(path, json); }
-            Debug.Log("[Benchmark] saved " + path + "\n" + json);
+                string path;
+                try
+                {
+                    path = WriteReport(System.IO.Path.Combine(Application.dataPath, "..", folder), json);
+                }
+                catch (System.Exception first)
+                {
+                    Debug.LogWarning("[Benchmark] Using fallback directory: " + first.Message);
+                    path = WriteReport(Application.persistentDataPath, json);
+                }
+                _status = "BENCHMARK DONE - saved " + path;
+                Debug.Log("[Benchmark] saved " + path + "\n" + json);
+            }
+            catch (System.Exception error)
+            {
+                _status = "Benchmark finished, but the report could not be saved.";
+                Debug.LogError("[Benchmark] " + error);
+            }
+        }
 
-            // put everything back
-            QuestState.ResetAll();
-            foreach (var k in keys) { if (backup.TryGetValue(k, out var v)) PlayerPrefs.SetString(k, v); else PlayerPrefs.DeleteKey(k); }
-            PlayerPrefs.Save();
-            QualitySettings.vSyncCount = vs; Application.targetFrameRate = fr;
-            var back = SceneManager.LoadSceneAsync("MainMenu");
-            while (!back.isDone) yield return null;
-            Running = false;
-            _status = "BENCHMARK DONE - saved " + path;
-            yield return new WaitForSecondsRealtime(8f);
-            _status = "";
+        static string WriteReport(string directory, string json)
+        {
+            string path = System.IO.Path.GetFullPath(System.IO.Path.Combine(directory, "LastSignal_bench.json"));
+            System.IO.Directory.CreateDirectory(directory);
+            System.IO.File.WriteAllText(path, json);
+            return path;
         }
     }
 }

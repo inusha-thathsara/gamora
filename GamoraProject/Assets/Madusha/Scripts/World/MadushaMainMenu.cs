@@ -75,7 +75,7 @@ namespace Gamora.Madusha
         void Update()
         {
             AnimateSignal();
-            if (_busy || _menuGroup == null) return;
+            if (_busy || Benchmark.Running || _menuGroup == null) return;
             var kb = Keyboard.current; var mouse = Mouse.current;
 
             if (_controlsGroup.alpha > 0.5f)
@@ -85,6 +85,11 @@ namespace Gamora.Madusha
                 return;
             }
             if (_menuGroup.alpha < 0.5f) return;
+            if (kb != null && kb.f8Key.wasPressedThisFrame && (kb.leftShiftKey.isPressed || kb.rightShiftKey.isPressed))
+            {
+                Benchmark.StartFromMenu();
+                return;
+            }
             int prev = _sel;
             if (kb != null)
             {

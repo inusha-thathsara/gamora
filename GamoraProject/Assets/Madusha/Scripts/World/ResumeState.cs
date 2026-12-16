@@ -174,7 +174,7 @@ namespace Gamora.Madusha
             {
                 s.flares = RescueFlow.FlaresLit;
                 s.flareMask = RescueFlow.LitMask();
-                s.holdLeft = CampNight.HoldOut ? CampNight.HoldLeft : (RescueFlow.RescueStarted ? 0f : -1f);
+                s.holdLeft = RescueFlow.RemainingForSave;
                 for (int i = 0; i < CampNight.Batteries.Count; i++) { var b = CampNight.Batteries[i]; if (b == null || b.Taken) s.campBatteries.Add(i); }
             }
             var sl = FindAnyObjectByType<SymbolLock>(); if (sl != null) { s.lockInserted = sl.Inserted; s.lockSolved = sl.Solved; }
@@ -183,7 +183,8 @@ namespace Gamora.Madusha
             foreach (var f in typeof(QuestState).GetFields(BindingFlags.Public | BindingFlags.Static))
                 if (f.FieldType == typeof(bool)) s.quest.Add(f.Name + "=" + ((bool)f.GetValue(null) ? 1 : 0));
             s.mapOwned = IslandMap.Owned ? 1 : 0;
-            if (s.towerStep >= (int)TowerRepairStep.Completed && !QuestState.TowerActivated) s.quest.Add("TowerActivated=1");
+            // The finale temporarily clears TowerActivated for two frames during landing.
+            if ((s.towerStep >= (int)TowerRepairStep.Completed || s.holdLeft >= 0f) && !QuestState.TowerActivated) s.quest.Add("TowerActivated=1");
             PlayerPrefs.SetString(Key, JsonUtility.ToJson(s)); PlayerPrefs.Save();
         }
 
