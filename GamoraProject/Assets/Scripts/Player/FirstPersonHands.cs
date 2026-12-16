@@ -385,7 +385,8 @@ namespace Gamora.Player
             if (holdingRadio && _leftHandBone != null && _equipment.RadioViewModel != null)
             {
                 var radioTf = _equipment.RadioViewModel.transform;
-                radioTf.rotation = transform.rotation * Quaternion.Euler(8f, 12f, -8f);
+                // Face the military handset's controls toward the player.
+                radioTf.rotation = transform.rotation * Quaternion.Euler(12f, 164f, -8f);
                 Vector3 grip = ComputePalmCenter(_leftHandBone, _leftFingerBones)
                     + transform.forward * 0.06f + transform.up * 0.035f + transform.right * 0.025f;
                 if (_myCamera != null)
@@ -394,10 +395,7 @@ namespace Gamora.Player
                     grip += transform.forward * Mathf.Max(0f, _myCamera.nearClipPlane + 0.07f - depth);
                 }
 
-                // The imported model has an offset from the old camera mount.
-                var model = radioTf.GetComponentInChildren<MeshFilter>();
-                Vector3 mountOffset = model != null ? model.transform.position - radioTf.position : Vector3.zero;
-                radioTf.position = grip - mountOffset;
+                radioTf.position = grip;
             }
         }
 
