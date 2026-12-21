@@ -34,6 +34,7 @@ namespace Gamora.Madusha
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics() { Running = false; _i = null; }
 
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Boot()
         {
@@ -55,6 +56,7 @@ namespace Gamora.Madusha
                 _i.StartCoroutine(_i.Run());
         }
 
+#endif
         void OnGUI()
         {
             if (string.IsNullOrEmpty(_status)) return;
@@ -149,6 +151,7 @@ namespace Gamora.Madusha
                         row.controlS = Time.realtimeSinceStartup - t0;
                     }
                 }
+                var sampleScene = SceneManager.GetActiveScene();
                 _status = $"BENCHMARK {n + 1}/{plan.Length}  {label}: measuring";
                 yield return new WaitForSecondsRealtime(1f);                                   // let it settle
                 _status = "";
@@ -157,6 +160,12 @@ namespace Gamora.Madusha
                 for (float t = 0f; t < SampleSeconds; )
                 {
                     yield return null;
+                    if (SceneManager.GetActiveScene() != sampleScene || sampleScene.name != scene ||
+                        (n > 0 && (stats == null || stats.IsDead)))
+                    {
+                        Debug.LogError($"Invalid benchmark sample in {label}: player lost or scene changed");
+                        yield break;
+                    }
                     float dt = Time.unscaledDeltaTime; t += dt; times.Add(dt * 1000f); frames++;
                     if (stats != null && !stats.IsDead) stats.Heal(1000f);                     // nothing can end the run early
                     if (t >= nextRam) { float m = MemMiB(); ram += m; ramN++; peak = Mathf.Max(peak, m); nextRam = t + 0.5f; }

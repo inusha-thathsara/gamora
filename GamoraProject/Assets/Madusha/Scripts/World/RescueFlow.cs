@@ -67,6 +67,8 @@ namespace Gamora.Madusha
         public static void Begin(GameObject host)
         {
             if (!QuestState.TowerActivated || QuestState.Escaped) return;
+            // Awake registers the charge owner before the resume coroutine restores the snapshot.
+            if (TorchBattery.I == null) host.AddComponent<TorchBattery>();
             // TowerActivated stays TRUE (otherwise the team's north-trail gate sends you back up to the tower).
             // The team's finale is held back by pausing its component until the flares are lit.
             var fin = FindAnyObjectByType<HelicopterFinaleController>();

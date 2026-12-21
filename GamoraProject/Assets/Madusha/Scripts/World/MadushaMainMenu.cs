@@ -85,11 +85,13 @@ namespace Gamora.Madusha
                 return;
             }
             if (_menuGroup.alpha < 0.5f) return;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
             if (kb != null && kb.f8Key.wasPressedThisFrame && (kb.leftShiftKey.isPressed || kb.rightShiftKey.isPressed))
             {
                 Benchmark.StartFromMenu();
                 return;
             }
+#endif
             int prev = _sel;
             if (kb != null)
             {
