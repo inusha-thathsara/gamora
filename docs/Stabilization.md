@@ -16,7 +16,7 @@ $unity = 'E:\Program Files\Unity\installs\6000.6.8f1\Editor\Unity.exe'
 
 Each invocation exports tracked project files from HEAD. The optional -ShaderCache directory seeds only Unity shader data. Preserve revision.txt, hashes.csv, build.log and QA story.log. Compare build logs, inputs and results across runs. Unity may emit differing generated IDs and timestamps. The raw Player folder can include debugging backups. Exclude BackUpThisFolder_ButDontShipItWithYourGame and debug symbols from distribution.
 
-The QA build injects Tools/FinaleTest.cs into an exported copy and uses a different product name. It accelerates story time, grants items, invokes interactions, suppresses hunts and heals the player during timer checks. It exits on failure. Verify.ps1 checks retail guards, six mesh import flags and postprocessing settings. With -Player it checks the built Mono assembly for diagnostic entry points and the QA driver.
+The QA build injects Tools/FinaleTest.cs into an exported copy and uses a different product name. It accelerates story time, grants items, invokes interactions, suppresses hunts and heals the player during timer checks. It exits on failure. Verify.ps1 checks retail guards, all tower prop mesh import flags and postprocessing settings. With -Player it checks the built Mono assembly for diagnostic entry points and the QA driver.
 
 ## Unassisted acceptance route
 

@@ -12,8 +12,10 @@ foreach ($pair in @(@('TunerAssist','f9Key'),@('MadushaMainMenu','f8Key'),@('Ben
  Assert-Condition ($retail -notmatch $pair[1]) "Retail excludes $($pair[1])"
 }
 $props="$assets/Madusha/Resources/MadushaWorld/TowerProps"
-foreach($name in 'SandbagWall','CableReel','Floodlight','FuelDrum','FuelDrumOlive','WarningSign') {
- Assert-Condition (Select-String "$props/$name.fbx.meta" -Quiet -Pattern '^\s+isReadable: 1$') "$name runtime collider input"
+$models = @(Get-ChildItem $props -Filter '*.fbx.meta')
+Assert-Condition ($models.Count -ge 9) 'Tower prop inventory'
+foreach($model in $models) {
+ Assert-Condition (Select-String -Path $model.FullName -Quiet -Pattern '^\s+isReadable: 1$') "$($model.Name) runtime collider input"
 }
 $urp=Get-Content "$assets/Settings/UniversalRenderPipelineGlobalSettings.asset" -Raw
 Assert-Condition ($urp.Contains('m_StripUnusedPostProcessingVariantsAndResources: 0') -and $urp -notmatch 'm_StripUnusedPostProcessing\w+: 1') 'Post-process resources retained'
