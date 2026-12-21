@@ -27,11 +27,11 @@ $rev | Set-Content "$root/revision.txt"
 $process=Start-Process -FilePath $Unity -WindowStyle Hidden -PassThru -ArgumentList "-batchmode -quit -force-d3d11 -projectPath ""$project"" -buildTarget Win64 -buildWindows64Player ""$root/Player/LastSignal.exe"" -logFile ""$root/build.log"""
 $process.WaitForExit()
 if ($process.ExitCode -or !(Test-Path "$root/Player/LastSignal.exe")) {throw "Unity build failed. See $root/build.log"}
-if (!(Select-String "$root/build.log" -SimpleMatch "6000.6.8f1" -Quiet)) {throw 'Check editor version'}
+if (!(Select-String -Path "$root/build.log" -SimpleMatch -Pattern "6000.6.8f1" -Quiet)) {throw 'Check editor version'}
 Get-ChildItem "$root/Player" -File -Recurse | Get-FileHash | Export-Csv "$root/hashes.csv" -NoTypeInformation
 if (!$QA) { & "$PSScriptRoot/Verify.ps1" -Player "$root/Player" }
 if ($QA) {
  $p=Start-Process "$root/Player/LastSignal.exe" -WindowStyle Hidden -PassThru -ArgumentList "-screen-fullscreen 0 -screen-width 1280 -screen-height 720 -logFile ""$root/story.log"""
  if (!$p.WaitForExit(600000)) { $p.Kill(); throw 'QA timeout' }
- if ($p.ExitCode -or !(Select-String "$root/story.log" -SimpleMatch 'QA STORY COMPLETE' -Quiet) -or (Select-String "$root/story.log" -Pattern 'QA FAIL|QA .* False|Exception:|CollisionMeshData|has been stripped' -Quiet)) {throw "QA failed. See $root/story.log"}
+ if ($p.ExitCode -or !(Select-String -Path "$root/story.log" -SimpleMatch -Pattern 'QA STORY COMPLETE' -Quiet) -or (Select-String -Path "$root/story.log" -Pattern 'QA FAIL|QA .* False|Exception:|CollisionMeshData|has been stripped' -Quiet)) {throw "QA failed. See $root/story.log"}
 }
