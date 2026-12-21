@@ -1,4 +1,4 @@
-param([Parameter(Mandatory)][string]$Unity,[Parameter(Mandatory)][string]$Output,[switch]$QA)
+param([Parameter(Mandatory)][string]$Unity,[Parameter(Mandatory)][string]$Output,[switch]$QA,[string]$ShaderCache)
 $ErrorActionPreference='Stop'
 Set-Location "$PSScriptRoot/.."
 if (git status --porcelain -- GamoraProject Tools) {throw 'Commit changes before building'}
@@ -11,6 +11,10 @@ if ($LASTEXITCODE) {throw 'Export failed'}
 tar -xf "$root/source.tar" -C $root
 if ($LASTEXITCODE) {throw 'Extraction failed'}
 $project="$root/GamoraProject"
+if ($ShaderCache) {
+ $null=New-Item -ItemType Directory "$project/Library"
+ Copy-Item -LiteralPath $ShaderCache -Destination "$project/Library/ShaderCache" -Recurse
+}
 if ($QA) {
  Copy-Item "$PSScriptRoot/FinaleTest.cs" "$project/Assets/FinaleTest.cs"
  $settings="$project/ProjectSettings/ProjectSettings.asset"
