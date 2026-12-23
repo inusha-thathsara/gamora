@@ -89,7 +89,12 @@ namespace Gamora.Madusha
                 }
             }
             DressingGrounding.GroundScatter(gameObject.scene, dressingRoot);
-            if (sceneName == "Beach") gameObject.AddComponent<BeachOcean>();
+            if (sceneName == "Beach")
+            {
+                // the realistic beach (sea, sky, sand, plants, shipwreck); the older ocean is the fallback if it was never built
+                if (BeachRealism.Apply(gameObject, dressingRoot)) Profile = BeachRealism.Tune(Profile);
+                else gameObject.AddComponent<BeachOcean>();
+            }
 
             if (Profile != null) ApplyLook(Profile);
             CinematicLook.Apply(Profile);
@@ -129,7 +134,7 @@ namespace Gamora.Madusha
                 gameObject.AddComponent<CutsceneDirector>().Begin(fpc, Profile, sceneName, prevScene, firstVisit);
             }
 
-            if (sceneName == "Beach") gameObject.AddComponent<OffshoreMist>();
+            if (sceneName == "Beach" && !RealisticSea.Active) gameObject.AddComponent<OffshoreMist>();
             if (sceneName == "Jungle") gameObject.AddComponent<JungleEdgeMist>();
             if (sceneName == "ArmyCamp")
             {

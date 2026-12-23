@@ -1,0 +1,8 @@
+Ship model - credit this in the game and the submission
+-------------------------------------------------------
+Based on "Sailing ship" by cyc3w
+https://sketchfab.com/3d-models/sailing-ship-8490acd37fe24074a827d7c5897a3871
+Licensed under CC BY 4.0 - http://creativecommons.org/licenses/by/4.0/
+
+Changes made: new weathered textures, normal maps and torn sails; added stern
+windows, lanterns, wheel, strakes, flags and cargo; new broken wreck version.
