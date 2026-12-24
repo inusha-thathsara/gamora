@@ -39,7 +39,7 @@ namespace Gamora.Editor
             {
                 dusk.startZ = terrain.transform.position.z + 0.06f * terrain.terrainData.size.z;
                 dusk.caveZ = ent != null ? ent.transform.position.z : terrain.transform.position.z + 0.8f * terrain.terrainData.size.z;
-                AddEyes(root.transform, terrain, 12);
+                AddEyes(root.transform, terrain, 36);
                 var wm = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Madusha/Models/Horror/Walker.fbx");
                 if (wm != null)
                 {
@@ -64,13 +64,13 @@ namespace Gamora.Editor
             Debug.Log($"Jungle atmosphere set up: {moving} trees/plants now sway in the wind, creepy sounds + objectives added.");
         }
 
-        static void AddEyes(Transform parent, Terrain t, int count)
+        static void AddEyes(Transform parent, Terrain t, int spotCount)
         {
             var group = new GameObject("WatchingEyes"); group.transform.SetParent(parent);
             var rng = new System.Random(66);
             var size = t.terrainData.size; var o = t.transform.position;
             var spots = new System.Collections.Generic.List<Vector3>();
-            for (int i = 0; i < count * 3; i++)
+            for (int i = 0; i < spotCount; i++)
             {
                 float d = 0.25f + (float)rng.NextDouble() * 0.55f;
                 int side = rng.Next(2) == 0 ? 1 : -1;
@@ -86,27 +86,24 @@ namespace Gamora.Editor
                 eyeMat.SetColor("_BaseColor", new Color(4f, 0.35f, 0.08f));   // HDR: glows in the dark + bloom
                 AssetDatabase.CreateAsset(eyeMat, "Assets/Madusha/Materials/Mat_GlowEyesUnlit.mat");
             }
-            for (int i = 0; i < count; i++)
+            // One pair can visit every hiding spot.
+            var pair = new GameObject("Eyes"); pair.transform.SetParent(group.transform);
+            pair.transform.position = spots[0];
+            var eyes = new Transform[2];
+            for (int k = 0; k < 2; k++)
             {
-                var pair = new GameObject("Eyes"); pair.transform.SetParent(group.transform);
-                pair.transform.position = spots[i];
-                var eyes = new Transform[2];
-                for (int k = 0; k < 2; k++)
-                {
-                    var e = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-                    Object.DestroyImmediate(e.GetComponent<SphereCollider>());
-                    e.transform.SetParent(pair.transform, false);
-                    e.transform.localPosition = new Vector3(k == 0 ? -0.13f : 0.13f, 0, 0);
-                    e.transform.localRotation = Quaternion.Euler(0, 0, k == 0 ? -12f : 12f);   // angry slant
-                    e.transform.localScale = new Vector3(0.13f, 0.07f, 0.05f);
-                    e.GetComponent<MeshRenderer>().sharedMaterial = eyeMat;
-                    e.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                    eyes[k] = e.transform;
-                }
-                // no real light: the unlit HDR eyes glow on their own (much cheaper with 12 pairs)
-                var ge = pair.AddComponent<GlowingEyes>();
-                ge.eyes = eyes; ge.glow = null; ge.otherSpots = spots.ToArray();
+                var e = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                Object.DestroyImmediate(e.GetComponent<SphereCollider>());
+                e.transform.SetParent(pair.transform, false);
+                e.transform.localPosition = new Vector3(k == 0 ? -0.13f : 0.13f, 0, 0);
+                e.transform.localRotation = Quaternion.Euler(0, 0, k == 0 ? -12f : 12f);   // angry slant
+                e.transform.localScale = new Vector3(0.13f, 0.07f, 0.05f);
+                e.GetComponent<MeshRenderer>().sharedMaterial = eyeMat;
+                e.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                eyes[k] = e.transform;
             }
+            var ge = pair.AddComponent<GlowingEyes>();
+            ge.eyes = eyes; ge.glow = null; ge.otherSpots = spots.ToArray();
         }
 
         static GameObject FindRoot(string name)
