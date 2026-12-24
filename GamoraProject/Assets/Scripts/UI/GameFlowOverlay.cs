@@ -115,6 +115,7 @@ namespace Gamora.UI
 
         void Update()
         {
+            if (Gamora.World.CrateLock.CapturesInput) return;
             if (_stats != null && _stats.IsDead) return;
             var kb = Keyboard.current;
             if (kb == null) return;
