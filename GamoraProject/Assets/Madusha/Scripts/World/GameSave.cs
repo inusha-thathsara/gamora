@@ -19,7 +19,7 @@ namespace Gamora.Madusha
     public class GameSave : MonoBehaviour
     {
         const string Key = "LastSignal.Save";
-        public static string ShotPath(string scene) => System.IO.Path.Combine(Application.persistentDataPath, "lastsignal_menu_" + scene + ".png");
+        public static string ShotPath(string scene) => System.IO.Path.Combine(Application.persistentDataPath, "lastsignal_menu_" + scene + (scene == "Beach" && BeachRealismSet.Load() != null ? "_realistic" : "") + ".png");   // the new beach gets its own picture
         static readonly string[] Story = { "Beach", "Jungle", "ArmyCamp", "TowerSite" };
 
         public static bool HasSave => PlayerPrefs.HasKey(Key) && !string.IsNullOrEmpty(SavedScene);

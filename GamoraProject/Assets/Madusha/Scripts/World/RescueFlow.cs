@@ -41,6 +41,11 @@ namespace Gamora.Madusha
             "Menu music: \"Dark Times\" Kevin MacLeod (incompetech.com)",
             "Licensed under Creative Commons: By Attribution 4.0",
             "",
+            "Ship: based on \"Sailing ship\" by cyc3w, modified",
+            "<size=60%>sketchfab.com/3d-models/sailing-ship-8490acd37fe24074a827d7c5897a3871</size>",
+            "Licensed under Creative Commons: By Attribution 4.0",
+            "<size=60%>creativecommons.org/licenses/by/4.0</size>",
+            "",
             "Thank you for playing.",
         };
 

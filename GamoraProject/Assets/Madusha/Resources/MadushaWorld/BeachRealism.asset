@@ -1,0 +1,34 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fc7d9207591109a419761d30786d110b, type: 3}
+  m_Name: BeachRealism
+  m_EditorClassIdentifier: Assembly-CSharp::Gamora.Madusha.BeachRealismSet
+  sea: {fileID: 2100000, guid: 41e72dc6e1cf5e24dbd8289b04b8989b, type: 2}
+  sky: {fileID: 2100000, guid: a9d0f4b962bd5d54b80d69d4df019228, type: 2}
+  ground: {fileID: 2100000, guid: b5dc8af8ba94d684ea82cb57a080dc35, type: 2}
+  mountain: {fileID: 2100000, guid: 4abb2a26b3ddd804f92308045f7e3772, type: 2}
+  spray: {fileID: 2100000, guid: e59420f4c86181f47932e29c4f9533b8, type: 2}
+  shoreMap: {fileID: 2800000, guid: ea787a732ff4b594783bde0dd89ee466, type: 2}
+  noise: {fileID: 2800000, guid: eff84439ad3fe874c8270724b56e3fef, type: 3}
+  shoreRect: {x: -82.00001, y: -82.00001, z: 0.0060975603, w: 0.0060975603}
+  seaLevel: 0.05
+  terrainMesh: {fileID: 4300000, guid: 0aabfba3702f8594f91785773819d194, type: 2}
+  nature: {fileID: 4998393867296692528, guid: 9342694e07f0e9047877ca6d1a1c2149, type: 3}
+  wreck: {fileID: 3561402548631123974, guid: 194894758a027b848bd292849536b2bc, type: 3}
+  stormShip: {fileID: 811553684517146011, guid: 8a5734a1b143b374ab96717837f95315, type: 3}
+  stormReef: {fileID: 8697472899563711943, guid: faca2da36c0881b4182be7caa8620b03, type: 3}
+  floatingProps:
+  - {fileID: 5919007935339037994, guid: ff8ec369794bc8342b6b7322afc2bca8, type: 3}
+  - {fileID: 1482457270599582650, guid: dbe7bd8cdecc99d4eb911f4925319723, type: 3}
+  - {fileID: 1775275803982624255, guid: 6aa3cd0a63421204287999ae6a79a8e8, type: 3}
+  - {fileID: 7945695008480056398, guid: 6970e45cab86f71489e402c6f9482d21, type: 3}
+  - {fileID: 3993831307420387624, guid: 02ec5acb88c07134e818571b32b158c6, type: 3}

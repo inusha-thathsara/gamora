@@ -247,6 +247,16 @@ namespace Gamora.Madusha
             var shipStart = spawn + seaDir * (shore + 75f); shipStart.y = waterY;
             var rocksAt = spawn + seaDir * (shore + 38f); rocksAt.y = waterY;
 
+            if (StormPrologue.Ready)
+            {
+                // the realistic version: a ship that really floats on the storm waves (StormPrologue.cs)
+                var film = StormPrologue.Play(transform, CineCam(), rocksAt, toShore, fx, a => _cleanup.Add(a), () => Say("prologue_radio"), Thunder);
+                while (film.MoveNext()) yield return film.Current;
+                if (rain) rain.volume = 0.2f; if (wind) wind.volume = 0.15f;
+                for (float t = 0; t < 2f; t += Time.deltaTime) { if (waves) waves.volume = Mathf.Lerp(1f, 0.35f, t / 2f); yield return null; }
+                yield break;
+            }
+
             GameObject ship = Spawn("Prologue_Ship"), rocks = Spawn("Prologue_Rocks");
             if (rocks != null) rocks.transform.SetPositionAndRotation(rocksAt + Vector3.down * 1.5f, Quaternion.LookRotation(side));
             var rainFx = gameObject.AddComponent<JungleRain>();
