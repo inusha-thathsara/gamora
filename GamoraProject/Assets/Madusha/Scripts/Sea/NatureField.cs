@@ -15,6 +15,17 @@ namespace Gamora.Madusha
         const float Cell = 22f;
         readonly List<Mesh> _made = new();
 
+        /// <summary>False if a plant or rock model, or a material, is missing.</summary>
+        public bool Complete
+        {
+            get
+            {
+                if (bark == null || leaves == null || rock == null || meshes == null || items == null || items.Length == 0) return false;
+                foreach (var it in items) if (it.mesh < 0 || it.mesh >= meshes.Length || meshes[it.mesh] == null) return false;
+                return true;
+            }
+        }
+
         void Awake()
         {
             var cells = new Dictionary<(int, int, int), List<CombineInstance>>();

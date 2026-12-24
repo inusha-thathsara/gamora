@@ -6,3 +6,14 @@ Licensed under CC BY 4.0 - http://creativecommons.org/licenses/by/4.0/
 
 Changes made: new weathered textures, normal maps and torn sails; added stern
 windows, lanterns, wheel, strakes, flags and cargo; new broken wreck version.
+
+
+In the game: this credit is shown in the end credits (Credits in RescueFlow.cs).
+
+NOT CLEARED FOR A COMMERCIAL RELEASE (checked 24 Dec 2026)
+The Sketchfab page does say CC BY 4.0. But the downloaded file calls the model
+"Obj3d66-15910671" and its materials "3d66-Standardmaterial", which points to the
+3d66.com model library. The uploader may not be the maker, and then could not give
+this licence. Before selling the game: get written proof from the maker, or replace
+Ship_Storm, Ship_Wreck and Ship_Sailing with a ship we can prove we may use.
+Without these files the game uses the team's original shipwreck and storm intro.

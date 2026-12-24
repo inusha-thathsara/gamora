@@ -13,7 +13,7 @@ namespace Gamora.Madusha
     /// </summary>
     public static class StormPrologue
     {
-        public static bool Ready { get { var s = BeachRealismSet.Load(); return RealisticSea.Active && s != null && s.stormShip != null && s.stormReef != null; } }
+        public static bool Ready { get { var s = BeachRealismSet.Load(); return RealisticSea.Active && s != null && s.StormReady; } }
 
         public static IEnumerator Play(Transform host, Camera cam, Vector3 reefAt, Vector3 toShore, MadushaScreenFX fx, Action<Action> onEnd, Action say, Action<float, float> thunder)
         {
@@ -70,7 +70,7 @@ namespace Gamora.Madusha
             var ground = GameObject.Find("BeachTerrain"); if (ground != null && ground.TryGetComponent<Renderer>(out var gr) && gr.enabled) land.Add(gr);
             var plants = GameObject.Find("Beach Nature (realistic)");
             void Land(bool on) { foreach (var r in land) if (r) r.enabled = on; if (plants) plants.SetActive(on); }
-            onEnd(() => Land(true)); Land(false);
+            if (plants != null) { onEnd(() => Land(true)); Land(false); }           // (with the original plants the land stays: they would float in the air)
 
             yield return new WaitForSeconds(1.3f);                                   // the ship finds its place on the waves while the screen is black
             say();
@@ -109,6 +109,13 @@ namespace Gamora.Madusha
             for (float t = 0f; t < 4f && !ship.Broken; t += Time.deltaTime)
             {
                 c.y = Mathf.Max(c.y, SeaWaves.Height(c) + 0.9f); ct.position = c + Shake(0.08f, t); Look(Ship() + toShore * 5f + Vector3.up * 3.6f, 4f, 0f); Weather(); yield return null;
+            }
+            if (!ship.Broken)
+            {
+                // no hard hit in time: break it anyway, behind a bright flash
+                Debug.LogWarning("[Realistic beach] The ship did not hit the reef in time - playing the crash without the physics hit.");
+                fx.WhiteFlash(0.9f); yield return new WaitForSeconds(0.05f);
+                ship.BreakOnReef(reefAt); Look(Ship() + toShore * 3f + Vector3.up * 3.4f, 100f, 0f);
             }
             Bolt(1f, side - toShore * 0.5f); Time.timeScale = 0.62f; float shake = 0.75f;
             for (float t = 0f; t < 3.7f; t += Time.unscaledDeltaTime)

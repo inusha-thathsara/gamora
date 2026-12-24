@@ -61,7 +61,8 @@ namespace Gamora.Editor
             set.stormShip = ShipPrefab(map);
             set.stormReef = ReefPrefab(rock);
             EditorUtility.SetDirty(set); AssetDatabase.SaveAssets();
-            Debug.Log($"[Realistic beach] built. Complete: {set.Complete}");
+            string report = $"[Realistic beach] built. Sea and sky: {set.Complete}, plants: {set.NatureReady}, shipwreck: {set.WreckReady}, storm ship: {set.StormReady}";
+            if (set.Complete && set.NatureReady && set.WreckReady && set.StormReady) Debug.Log(report); else Debug.LogError(report + " - the parts that say False will use the original look.");
         }
 
         // ================= import settings =================

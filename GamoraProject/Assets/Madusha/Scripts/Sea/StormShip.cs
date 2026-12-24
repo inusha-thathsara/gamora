@@ -83,6 +83,23 @@ namespace Gamora.Madusha
             Break(c.GetContact(0).point);
         }
 
+        /// <summary>
+        /// Safety net for the film: if no hard hit came in time (too slow, blocked, or it slipped past the rock) the ship breaks anyway.
+        /// If it is not at the reef it is put there first, so the picture is always the same. Does nothing if it already broke.
+        /// </summary>
+        public void BreakOnReef(Vector3 reef)
+        {
+            if (Broken) return;
+            float gap = Vector3.Dot(reef - transform.position, Heading);
+            if (gap > 12f || gap < 0f)
+            {
+                var p = reef - Heading * 10f; p.y = SeaWaves.Height(p) + 0.3f; var r = Quaternion.LookRotation(Heading);      // 10 m: the bow just reaches the rock
+                transform.SetPositionAndRotation(p, r); Body.position = p; Body.rotation = r;
+            }
+            _lastV = Heading * Mathf.Max(Speed, Vector3.Dot(_lastV, Heading));                                             // the masts and cargo need the speed of a real hit
+            Break(transform.TransformPoint(new Vector3(0f, 0.6f, 6.4f)));
+        }
+
         void Break(Vector3 at)
         {
             Broken = true;

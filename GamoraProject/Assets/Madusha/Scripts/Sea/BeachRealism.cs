@@ -7,26 +7,33 @@ namespace Gamora.Madusha
     /// <summary>
     /// Turns the Beach into the realistic version while playing: new sea and sky, wet sand, real palms, trees, ferns and rocks, and the
     /// new shipwreck. The team's scene and models are only hidden, never changed: delete Resources/MadushaWorld/BeachRealism.asset to get the old look back.
+    /// If only the new plants or only the new shipwreck are missing, the originals of that part stay visible.
     /// </summary>
     public static class BeachRealism
     {
-        static readonly string[] Hidden = { "PalmTree_", "JungleTree_", "FernCluster_", "CoastalBoulder_", "BeachPebble_", "LowPolyCloud_", "Shipwreck_Root", "Debris_" };
+        static readonly string[] OldNature = { "PalmTree_", "JungleTree_", "FernCluster_", "CoastalBoulder_", "BeachPebble_" };
+        static readonly string[] OldWreck = { "Shipwreck_Root", "Debris_" };
+        static readonly string[] OldSky = { "LowPolyCloud_" };
         static readonly string[] NoCollider = { "CoastalBoulder_", "BeachPebble_", "Shipwreck_Root", "Debris_", "FernCluster_" };
 
         public static bool Apply(GameObject host, Transform dressing)
         {
             var set = BeachRealismSet.Load(); if (set == null || !set.Complete) return false;
+            bool nature = set.NatureReady, wreck = set.WreckReady;               // checked before anything is hidden
+            if (!nature) Debug.LogWarning("[Realistic beach] The new plants and rocks are missing or incomplete - keeping the original ones.");
+            if (!wreck) Debug.LogWarning("[Realistic beach] The new shipwreck is missing or incomplete - keeping the original one.");
             host.AddComponent<RealisticSea>().Init(set);
 
             var env = GameObject.Find("Beach_Environment");
             if (env != null)
                 foreach (Transform t in env.transform)
                 {
-                    if (!Starts(t.name, Hidden)) continue;
+                    bool replaced = Starts(t.name, OldSky) || (nature && Starts(t.name, OldNature)) || (wreck && Starts(t.name, OldWreck));
+                    if (!replaced) continue;
                     foreach (var r in t.GetComponentsInChildren<Renderer>()) r.enabled = false;
                     if (Starts(t.name, NoCollider)) foreach (var c in t.GetComponentsInChildren<Collider>()) if (!c.isTrigger) c.enabled = false;
                 }
-            if (dressing != null) foreach (Transform t in dressing) if (t.name.StartsWith("Chunk_", StringComparison.Ordinal)) t.gameObject.SetActive(false);        // the old low-poly plants
+            if (nature && dressing != null) foreach (Transform t in dressing) if (t.name.StartsWith("Chunk_", StringComparison.Ordinal)) t.gameObject.SetActive(false);        // the old low-poly plants
 
             // the ground: same shape, smooth and with real sand; the far island gets jungle and rock
             foreach (var skin in UnityEngine.Object.FindObjectsByType<GroundSkin>())
@@ -37,8 +44,8 @@ namespace Gamora.Madusha
             }
             var far = GameObject.Find("VolcanicMountain"); if (far != null && far.TryGetComponent<Renderer>(out var fr)) Paint(fr, set.mountain);
 
-            if (set.nature != null) UnityEngine.Object.Instantiate(set.nature).name = "Beach Nature (realistic)";
-            if (set.wreck != null) UnityEngine.Object.Instantiate(set.wreck).name = "Shipwreck (realistic)";
+            if (nature) UnityEngine.Object.Instantiate(set.nature).name = "Beach Nature (realistic)";
+            if (wreck) UnityEngine.Object.Instantiate(set.wreck).name = "Shipwreck (realistic)";
             var fpc = UnityEngine.Object.FindAnyObjectByType<Gamora.Player.FirstPersonController>(); if (fpc != null) fpc.gameObject.AddComponent<PropPusher>();
             return true;
         }
