@@ -76,6 +76,7 @@ namespace Gamora.Madusha
 
         void Update()
         {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
             // demo safety: [F9] gives the tower repair items (for testing the tower scene on its own, or if something went wrong)
             var k9 = Keyboard.current;
             if (k9 != null && k9.f9Key.wasPressedThisFrame)
@@ -90,6 +91,7 @@ namespace Gamora.Madusha
                     MadushaScreenFX.I.Message("Tower items added (fuel, power cable, fuse, radio) and health / food refilled.", 2.5f);
                 }
             }
+#endif
             // if the player dies with the tuner open, close it so the two screens don't sit on top of each other
             var stats = FindAnyObjectByType<Gamora.Player.PlayerStats>();
             if (stats != null && stats.IsDead && _tunerPanel != null && _tunerPanel.activeSelf) _tunerPanel.SetActive(false);   // (only hides it - the death screen keeps the mouse)

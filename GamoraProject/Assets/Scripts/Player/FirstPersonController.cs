@@ -73,7 +73,7 @@ namespace Gamora.Player
         void Update()
         {
             if (_stats != null && _stats.IsDead) return;
-            HandleLook();
+            if (!Gamora.Madusha.Benchmark.Running) HandleLook();
             HandleMove();
         }
 
@@ -92,9 +92,10 @@ namespace Gamora.Player
             var kb = Keyboard.current;
             if (kb == null) return;
 
+            bool sampling = Gamora.Madusha.Benchmark.Running;
             float x = (kb.dKey.isPressed ? 1f : 0f) - (kb.aKey.isPressed ? 1f : 0f);
             float z = (kb.wKey.isPressed ? 1f : 0f) - (kb.sKey.isPressed ? 1f : 0f);
-            Vector3 input = (transform.right * x + transform.forward * z).normalized;
+            Vector3 input = sampling ? Vector3.zero : (transform.right * x + transform.forward * z).normalized;
 
             bool wantsSprint = (kb.leftShiftKey.isPressed || kb.mKey.isPressed) && input.sqrMagnitude > 0.01f;
             int excess = Mathf.Clamp(MadushaInventoryUI.BagCount(_inventory) - MadushaInventoryUI.Capacity, 0, 10);
@@ -106,7 +107,7 @@ namespace Gamora.Player
             if (_cc.isGrounded && _verticalVelocity < 0f)
                 _verticalVelocity = -2f;
 
-            if (_cc.isGrounded && kb.spaceKey.wasPressedThisFrame)
+            if (!sampling && _cc.isGrounded && kb.spaceKey.wasPressedThisFrame)
                 _verticalVelocity = Mathf.Sqrt(jumpHeight * -2f * gravity);
 
             _verticalVelocity += gravity * Time.deltaTime;
