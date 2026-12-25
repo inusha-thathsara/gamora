@@ -26,6 +26,7 @@ namespace Gamora.Madusha
             public string scene; public Vector3 pos; public float yaw, pitch;
             public float hp = -1f, stamina = -1f, hunger = -1f, torch = -1f;
             public List<string> items = new();          // "id=count"
+            public string openedSupply;
             public List<string> taken = new();          // pickups already collected
             public int towerStep = -1, flares = -1, lockInserted = -1;
             public bool lockSolved, doorOpen;
@@ -139,8 +140,12 @@ namespace Gamora.Madusha
             return $"{c.GetType().Name}:{c.gameObject.name}:{Mathf.RoundToInt(p.x * 2)},{Mathf.RoundToInt(p.y * 2)},{Mathf.RoundToInt(p.z * 2)}";
         }
 
+        LootContainer _lockedSupply;
+
         void Register()
         {
+            if (gameObject.scene.name == "Beach")
+                _lockedSupply = System.Array.Find(FindObjectsByType<LootContainer>(), c => c.IsLockedSupply);
             _pickups.Clear();
             foreach (var p in FindObjectsByType<PickupItem>()) _pickups.Add((Key3(p), p));
             foreach (var p in FindObjectsByType<MadushaPickup>()) _pickups.Add((Key3(p), p));
@@ -162,6 +167,7 @@ namespace Gamora.Madusha
             if (Benchmark.Running) return;                             // a benchmark run never touches your save
             if (_fpc == null || _stats == null || _stats.IsDead || QuestState.Escaped) return;
             var s = new Snapshot { scene = SceneManager.GetActiveScene().name };
+            if (_lockedSupply && _lockedSupply.IsOpened) s.openedSupply = _lockedSupply.name;
             s.pos = _fpc.transform.position; s.yaw = _fpc.transform.eulerAngles.y;
             if (PitchField != null) s.pitch = (float)PitchField.GetValue(_fpc);   // the controller's own look angle
             else { var cam = Camera.main; if (cam != null && cam.transform.IsChildOf(_fpc.transform)) s.pitch = Mathf.DeltaAngle(0f, cam.transform.localEulerAngles.x); }
@@ -213,6 +219,11 @@ namespace Gamora.Madusha
                 foreach (var kv in want) { int have = _inv.GetCount(kv.Key); if (kv.Value > have) _inv.Add(kv.Key, kv.Value - have); }
                 QuestState.SavedInventoryCounts.Clear(); foreach (var kv in want) QuestState.SavedInventoryCounts[kv.Key] = kv.Value;
             }
+            // Both keys are permanent. This also recognizes saves from before the lock puzzle.
+            if (s.scene == "Beach" && _inv != null && _inv.Has("torch") && _inv.Has("military_radio"))
+                foreach (var crate in FindObjectsByType<LootContainer>())
+                    if (crate.IsEquipmentCrate) crate.RestoreOpened();
+            if (_lockedSupply && _lockedSupply.name == s.openedSupply) _lockedSupply.RestoreOpened();
             // what you already picked up stays picked up
             var taken = new HashSet<string>(s.taken);
             foreach (var (key, c) in _pickups) if (c != null && taken.Contains(key)) c.gameObject.SetActive(false);

@@ -34,12 +34,66 @@ IEnumerator ResumeCamp(){
  p=f.gameObject;inv=p.GetComponent<Inventory>();
  Check(QuestState.TowerActivated && RescueFlow.I!=null,"Continue night");
 }
+void Solve(LootContainer target, CrateLock pick)
+{
+// Sweep across the lock with the same motion and torque rules as the player.
+pick.Step(-75,false,.05f);
+for (int attempt=0; attempt<=30 && !target.IsOpened; attempt++)
+{
+    for(int i=0;i<30;i++) pick.Step(0,true,.05f);
+    if(!target.IsOpened) pick.Step(5,false,.05f);
+}
+}
 IEnumerator Start(){
 end=Time.realtimeSinceStartup+520;Application.runInBackground=true;Application.targetFrameRate=60;GameSave.Clear();
 yield return new WaitForSecondsRealtime(2);
 Check(SceneManager.GetActiveScene().name=="MainMenu","menu");
 QuestState.ResetAll();yield return Load("Beach");
-Check(!Benchmark.Running,"benchmark blocked during play");inv.Add("torch");inv.Add("military_radio");
+Check(!Benchmark.Running,"benchmark blocked during play");
+var crates = FindObjectsByType<LootContainer>();
+var equipment = System.Array.Find(crates, c => c.IsEquipmentCrate);
+var supplies = System.Array.FindAll(crates, c => c.IsLockedSupply);
+Check(supplies.Length == 1 && supplies[0] != equipment && System.Array.FindAll(crates, c => c.RequiresPick).Length == 2,"only two Beach locks");
+var supply = supplies[0];
+string supplyName = supply.name;
+var ordinary = System.Array.Find(crates, c => !c.RequiresPick);
+ordinary.Interact(p);
+Check(ordinary.IsOpened && !CrateLock.CapturesInput,"ordinary supply opens immediately");
+supply.Interact(p);
+Check(CrateLock.CapturesInput && !supply.IsOpened,"random supply locked");
+var supplyPick = supply.GetComponent<CrateLock>();
+Solve(supply,supplyPick);
+yield return null;
+Check(supply.IsOpened && !equipment.IsOpened,"supply opens independently");
+Check(equipment && !equipment.IsOpened && !inv.Has("torch") && !inv.Has("military_radio"),"equipment starts locked");
+equipment.Interact(p);
+var pick = equipment.GetComponent<CrateLock>();
+Check(pick && CrateLock.CapturesInput && Time.timeScale == 0,"pick mode");
+yield return null;
+for(int i=0;i<40;i++) pick.Step(0,true,.05f);
+Check(!equipment.IsOpened && !inv.Has("torch") && !inv.Has("military_radio"),"failed turn gives no loot");
+pick.Close();
+yield return null;
+Check(Time.timeScale > 0 && !CrateLock.CapturesInput,"cancel returns control");
+equipment.Interact(p);
+Solve(equipment,pick);
+yield return null;
+equipment.Interact(p);
+Check(equipment.IsOpened && inv.GetCount("torch")==1 && inv.GetCount("military_radio")==1,"single equipment reward");
+Check(ResumeState.Load()?.scene=="Beach","unlock checkpoint saved");
+SceneManager.LoadScene("MainMenu");
+yield return null; yield return null;
+QuestState.ResetAll();
+GameSave.Continue(MadushaWorldFlow.RestoreVisited);
+yield return null; yield return null;
+while(ResumeState.Resuming) yield return null;
+p=FindAnyObjectByType<FirstPersonController>().gameObject;
+inv=p.GetComponent<Inventory>();
+equipment=System.Array.Find(FindObjectsByType<LootContainer>(), c => c.IsEquipmentCrate);
+supplies = System.Array.FindAll(FindObjectsByType<LootContainer>(), c => c.IsLockedSupply);
+Check(supplies.Length == 1 && supplies[0].name == supplyName && supplies[0].IsOpened,"Continue restores selected supply and lock state");
+Check(equipment.IsOpened && inv.Has("torch") && inv.Has("military_radio"),"Continue keeps equipment crate open");
+Time.timeScale=2;
 var eq=p.GetComponent<PlayerEquipment>();eq.SetRadio(true);eq.SetTorch(true);yield return new WaitForSeconds(1);
 Check(eq.RadioViewModel.GetComponentInChildren<Renderer>().bounds.size.magnitude>.2f && eq.TorchOn,"radio and torch");
 yield return Load("Jungle");Check(inv.Has("military_radio"),"radio carried");

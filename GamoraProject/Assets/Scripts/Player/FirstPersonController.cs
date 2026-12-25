@@ -72,6 +72,7 @@ namespace Gamora.Player
 
         void Update()
         {
+            if (Gamora.World.CrateLock.CapturesInput) return;
             if (_stats != null && _stats.IsDead) return;
             if (!Gamora.Madusha.Benchmark.Running) HandleLook();
             HandleMove();

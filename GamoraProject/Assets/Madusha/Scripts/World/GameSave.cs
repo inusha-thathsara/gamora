@@ -6,6 +6,7 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using Gamora.Core;
 using Gamora.Player;
+using Gamora.World;
 
 namespace Gamora.Madusha
 {
@@ -37,6 +38,13 @@ namespace Gamora.Madusha
             sb.Append('|');
             foreach (var kv in QuestState.SavedInventoryCounts) sb.Append(kv.Key).Append('=').Append(kv.Value).Append(';');
             sb.Append('|').Append(IslandMap.Owned ? 1 : 0).Append('|').Append(string.Join(",", visited));
+            if (scene == "Beach")
+            {
+                // New Game clears this record. Older checkpoints have only five fields.
+                var prior = PlayerPrefs.GetString(Key, "").Split('|');
+                string saved = prior.Length > 5 && prior[0] == scene ? prior[5] : null;
+                sb.Append('|').Append(LootContainer.SelectBeachSupply(saved));
+            }
             PlayerPrefs.SetString(Key, sb.ToString()); PlayerPrefs.Save();
             new GameObject("MadushaMenuShot").AddComponent<GameSave>();
         }
