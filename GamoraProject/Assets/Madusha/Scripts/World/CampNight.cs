@@ -502,8 +502,9 @@ namespace Gamora.Madusha
     /// <summary>Aviation lights for the rescue helicopter: red beacon, white tail strobe, nav lights, landing light.</summary>
     public class HeliLights : MonoBehaviour
     {
-        Light _beacon, _strobe, _landing; Renderer _beaconBulb, _strobeBulb; Material _beaconOn, _beaconOff, _strobeOn, _strobeOff;
+        Light _beacon, _strobe, _landing; Renderer _beaconBulb, _strobeBulb; Transform _host; Material _beaconOn, _beaconOff, _strobeOn, _strobeOff;
         public float landingBoost;
+        public Light Landing => _landing;
 
         public static HeliLights Fit(GameObject heli)
         {
@@ -522,13 +523,21 @@ namespace Gamora.Madusha
             Vector3 top = new Vector3(b.center.x, b.max.y, b.center.z), belly = new Vector3(b.center.x, b.min.y + 0.2f, b.center.z);
             Vector3 tail = b.center + t.forward * tailLen * 0.95f, nose = b.center - t.forward * tailLen * 0.7f;
 
+            Vector3 left = b.center - t.right * halfW, right = b.center + t.right * halfW, lampAt = Vector3.Lerp(belly, nose, 0.5f);
+            var rig = GetComponentInChildren<RescueHeli>(true); var host = t;                  // the realistic model knows where its lamps are
+            if (rig != null)
+            {
+                host = rig.transform; Vector3 P(Vector3 v) => host.TransformPoint(v);
+                top = P(RescueHeli.Beacon); tail = P(RescueHeli.Strobe); left = P(RescueHeli.NavLeft); right = P(RescueHeli.NavRight); lampAt = P(RescueHeli.Lamp);
+            }
+            _host = host;
             _beaconOn = StoryFX.Unlit(new Color(1f, 0.1f, 0.05f)); _beaconOff = StoryFX.Unlit(new Color(0.2f, 0.02f, 0.02f));
             _strobeOn = StoryFX.Unlit(Color.white); _strobeOff = StoryFX.Unlit(new Color(0.25f, 0.25f, 0.25f));
             _beacon = Lamp("Beacon", top, new Color(1f, 0.08f, 0.05f), 9f, 0f, out _beaconBulb, _beaconOff);
             _strobe = Lamp("TailStrobe", tail, Color.white, 14f, 0f, out _strobeBulb, _strobeOff);
-            Lamp("NavRed", b.center - t.right * halfW, new Color(1f, 0.1f, 0.1f), 3f, 1.5f, out _, StoryFX.Unlit(new Color(1f, 0.1f, 0.1f)));
-            Lamp("NavGreen", b.center + t.right * halfW, new Color(0.1f, 1f, 0.3f), 3f, 1.5f, out _, StoryFX.Unlit(new Color(0.1f, 1f, 0.3f)));
-            var lg = new GameObject("LandingLight"); lg.transform.SetParent(t, false); lg.transform.position = Vector3.Lerp(belly, nose, 0.5f);
+            Lamp("NavRed", left, new Color(1f, 0.1f, 0.1f), 3f, 1.5f, out _, StoryFX.Unlit(new Color(1f, 0.1f, 0.1f)));
+            Lamp("NavGreen", right, new Color(0.1f, 1f, 0.3f), 3f, 1.5f, out _, StoryFX.Unlit(new Color(0.1f, 1f, 0.3f)));
+            var lg = new GameObject("LandingLight"); lg.transform.SetParent(host, false); lg.transform.position = lampAt;
             lg.transform.rotation = Quaternion.LookRotation(Vector3.Lerp(Vector3.down, -t.forward, 0.35f).normalized, -t.forward);
             _landing = lg.AddComponent<Light>(); _landing.type = LightType.Spot; _landing.spotAngle = 55f; _landing.innerSpotAngle = 25f; _landing.range = 70f;
             _landing.intensity = 12f; _landing.color = new Color(1f, 0.96f, 0.88f); _landing.shadows = LightShadows.None;
@@ -536,10 +545,10 @@ namespace Gamora.Madusha
 
         Light Lamp(string name, Vector3 at, Color c, float range, float intensity, out Renderer bulb, Material m)
         {
-            var g = new GameObject(name); g.transform.SetParent(transform, false); g.transform.position = at;
+            var g = new GameObject(name); g.transform.SetParent(_host, false); g.transform.position = at;
             var l = g.AddComponent<Light>(); l.type = LightType.Point; l.color = c; l.range = range; l.intensity = intensity; l.shadows = LightShadows.None;
             var s = GameObject.CreatePrimitive(PrimitiveType.Sphere); Destroy(s.GetComponent<Collider>());
-            s.transform.SetParent(g.transform, false); s.transform.localScale = Vector3.one * 0.22f;
+            s.transform.SetParent(g.transform, false); s.transform.localScale = Vector3.one * (_host != transform ? 0.12f : 0.22f);
             bulb = s.GetComponent<Renderer>(); if (m != null) bulb.sharedMaterial = m; bulb.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             return l;
         }

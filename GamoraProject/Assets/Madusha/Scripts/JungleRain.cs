@@ -19,6 +19,8 @@ namespace Gamora.Madusha
         public float Intensity { get; private set; }
         [Tooltip(">= 0 forces this rain strength (used by cutscenes). -1 = follow the dusk.")]
         public float forceIntensity = -1f;
+        /// <summary>A cutscene camera the rain should surround instead of the player's (null = the player's).</summary>
+        [System.NonSerialized] public Transform follow;
         [Tooltip("Show the 'it's starting to rain' message.")] public bool announce = true;
 
         ParticleSystem _ps; Transform _drops; AudioSource _audio; Light _flash; Transform _cam;
@@ -66,10 +68,11 @@ namespace Gamora.Madusha
             Intensity = forceIntensity >= 0f ? forceIntensity : Mathf.MoveTowards(Intensity, Mathf.Max(target, 0.12f), Time.deltaTime * 0.05f);   // always at least a light drizzle
             float cave = JungleAmbience.I != null ? JungleAmbience.I.CaveBlend : 0f;
 
-            if (_cam != null)
+            var cam = follow != null ? follow : _cam;
+            if (cam != null)
             {
-                var fwd = _cam.forward; fwd.y = 0f;
-                _drops.position = _cam.position + Vector3.up * 16f + fwd.normalized * 6f;
+                var fwd = cam.forward; fwd.y = 0f;
+                _drops.position = cam.position + Vector3.up * 16f + fwd.normalized * 6f;
             }
             var em = _ps.emission; em.rateOverTime = maxDropsPerSecond * Intensity * (1f - cave);
             _audio.volume = Intensity * 0.55f * (1f - cave * 0.75f);

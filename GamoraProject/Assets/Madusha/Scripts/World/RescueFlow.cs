@@ -46,6 +46,12 @@ namespace Gamora.Madusha
             "Licensed under Creative Commons: By Attribution 4.0",
             "<size=60%>creativecommons.org/licenses/by/4.0</size>",
             "",
+            "Rescue helicopter: based on \"Helicopter\" by mohamed ouartassi, modified",
+            "<size=60%>sketchfab.com/3d-models/helicopter-1172f6d424964e6388068076738be429</size>",
+            "Pilot: based on \"Mech Pilot UN.\" by gueriero, modified",
+            "<size=60%>sketchfab.com/3d-models/mech-pilot-un-722b12227c634489a3436a18a07064d4</size>",
+            "Licensed under Creative Commons: By Attribution 4.0",
+            "",
             "Thank you for playing.",
         };
 
@@ -85,6 +91,7 @@ namespace Gamora.Madusha
         }
 
         HelicopterFinaleController _finale; FirstPersonController _fpc; MadushaScreenFX _fx;
+        RescueHeli _rig;                                               // the realistic helicopter (null = the team's low-poly one is used)
         GameObject _heli; GameObject _figure; Vector3 _pad; bool _treeDone, _strikeDone, _lanternDone, _ended, _batteryLine;
         float _nextFlash; CampNight _night; AudioSource HoldMusic;
         const float HoldOutSeconds = 60f;
@@ -132,6 +139,7 @@ namespace Gamora.Madusha
             _fpc = FindAnyObjectByType<FirstPersonController>();
             if (_finale == null || _fpc == null) { Release(); yield break; }
             _heli = typeof(HelicopterFinaleController).GetField("helicopterRoot", BindingFlags.Instance | BindingFlags.NonPublic)?.GetValue(_finale) as GameObject;
+            _rig = RescueHeli.Fit(_heli);
             var padT = typeof(HelicopterFinaleController).GetField("helipadTarget", BindingFlags.Instance | BindingFlags.NonPublic)?.GetValue(_finale) as Transform;
             _pad = padT != null ? padT.position : new Vector3(0f, 0.35f, 22f);
             _finale.OnBoarding += Boarding;
@@ -236,7 +244,7 @@ namespace Gamora.Madusha
             yield return HeliInbound(hold);
             _pendingHold = 0f;
             if (_night != null) _night.EndNight();
-            _fx.Message("It's coming down - get to the helipad!", 3f);
+            if (_rig == null) _fx.Message("It's coming down - get to the helipad!", 3f);
 
             // wake the team's finale without its Start() teleporting the player (Start only does that while TowerActivated)
             QuestState.TowerActivated = false;
@@ -244,16 +252,25 @@ namespace Gamora.Madusha
             yield return null; yield return null;
             QuestState.TowerActivated = true;
             QuestState.NotifyChanged();
+            if (_rig != null) _rig.PrepareLanding(_finale);
             _finale.TriggerStormFinale();                              // the team's helicopter, countdown and boarding
+            if (_rig != null) { _rig.PlayLanding(_finale, _fpc, _pad); StartCoroutine(BoardHint()); }
             if (_heli != null)                                         // a searchlight sweeping the camp
             {
-                var lg = new GameObject("Searchlight"); lg.transform.SetParent(_heli.transform, false);
-                lg.transform.localPosition = new Vector3(0f, -0.6f, -2.5f);
+                var lg = new GameObject("Searchlight"); var mount = _heli.transform;
+                if (_rig != null) { mount = new GameObject("SearchlightMount").transform; mount.SetParent(_rig.transform, false); mount.SetLocalPositionAndRotation(new Vector3(0.35f, 0.5f, -2.5f), Quaternion.Euler(0f, 180f, 0f)); }   // under the nose, sweeping ahead
+                lg.transform.SetParent(mount, false); lg.transform.localPosition = _rig != null ? Vector3.zero : new Vector3(0f, -0.6f, -2.5f);
                 var l = lg.AddComponent<Light>(); l.type = LightType.Spot; l.spotAngle = 28f; l.range = 70f; l.intensity = 40f; l.color = new Color(1f, 0.97f, 0.9f); l.shadows = LightShadows.None;
-                lg.AddComponent<Sweep>();
+                lg.AddComponent<Sweep>(); if (_rig != null) _rig.AddBeam(l);
                 var hl = _heli.GetComponent<HeliLights>();
                 if (hl != null) StartCoroutine(LandingGlare(hl));
             }
+        }
+
+        IEnumerator BoardHint()
+        {
+            for (float t = 0; t < 30f && _finale != null && !_finale.HelicopterLanded && !(_rig != null && _rig.Touched); t += Time.deltaTime) yield return null;
+            if (_finale != null && !_landed && !_ended) _fx.Message("They found you! Get in the helicopter!", 1.5f);       // gone again before the [E] prompt can show
         }
 
         /// <summary>The helicopter shows up far out over the camp, circles with its beacon and strobes, then lines up
@@ -269,7 +286,7 @@ namespace Gamora.Madusha
             Quaternion approachRot = Quaternion.Euler(6f, -15f, 0f);
             var h = _heli.transform;
             _heli.SetActive(true);
-            HeliLights.Fit(_heli);
+            var lights = HeliLights.Fit(_heli); if (_rig != null) _rig.AddBeam(lights.Landing);
             AudioSource rotor = null;
             var clip = StoryFX.Sfx("heli_rotor");
             if (clip != null) { rotor = StoryFX.Loop(_heli, clip, 0.9f, true); rotor.minDistance = 15f; rotor.maxDistance = 220f; rotor.dopplerLevel = 0.3f; }
@@ -430,6 +447,7 @@ namespace Gamora.Madusha
         void Boarding()
         {
             _landed = true;
+            if (_rig != null) _rig.PlayBoarding(_fpc);
             var fence = GameObject.Find("HelipadFence"); if (fence != null) Destroy(fence);   // on board: no more "stay by the helipad"
             var at = _pad + new Vector3(9f, 0f, -6f);
             if (Physics.Raycast(at + Vector3.up * 10f, Vector3.down, out var g, 30f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) at = g.point;
@@ -449,6 +467,7 @@ namespace Gamora.Madusha
             var cam = StoryFX.CineCam("EndingCamera"); var ct = cam.transform;
             if (playerCam != null) { ct.SetPositionAndRotation(playerCam.transform.position, playerCam.transform.rotation); playerCam.enabled = false; }
             cam.tag = "MainCamera";
+            if (_rig != null) _rig.EndFilm(false);                                        // the cabin camera is done, this one takes over
             if (_figure != null) Destroy(_figure);
             var heli = _heli != null ? _heli.transform : null;
             Vector3 heading = heli != null ? -heli.forward : Vector3.forward; heading.y = 0f; heading = heading.sqrMagnitude > 0.1f ? heading.normalized : Vector3.forward;
@@ -502,6 +521,31 @@ namespace Gamora.Madusha
             yield return new WaitForSeconds(0.6f);
             cam.fieldOfView = 55f;
 
+            // ---- 2b) ALONGSIDE THE COCKPIT: the pilot takes you out through the storm (only with the realistic helicopter) ----
+            if (_rig != null && heli != null)
+            {
+                StoryFX.Say("pilot_end");
+                heli.position += Vector3.up * 34f + heading * 12f;                               // (a cut: by now it has climbed clear of the hills)
+                // inside the storm clouds: thick fog and a plain dark sky, lit up once by lightning
+                var fogC = RenderSettings.fogColor; float fogD = RenderSettings.fogDensity; var sky = cam.clearFlags; var skyC = cam.backgroundColor; var cloud = new Color(0.10f, 0.13f, 0.18f);
+                RenderSettings.fogColor = cloud; RenderSettings.fogDensity = 0.03f; cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = cloud; float far = cam.farClipPlane; cam.farClipPlane = 55f;
+                for (float t = 0; t < 5f; t += Time.deltaTime)
+                {
+                    float k = Mathf.SmoothStep(0f, 1f, t / 5f);
+                    heli.position += (heading * Mathf.Lerp(6f, 13f, k) + Vector3.up * 2f) * Time.deltaTime; hp = heli.position;
+                    ct.position = heli.TransformPoint(Vector3.Lerp(new Vector3(-3.1f, 2.5f, -5.6f), new Vector3(-7.5f, 3.4f, -4.2f), k)) + Random.insideUnitSphere * 0.012f;
+                    ct.rotation = Quaternion.LookRotation(heli.TransformPoint(Vector3.Lerp(new Vector3(-0.4f, 2.0f, -1.6f), new Vector3(0f, 2f, 0.8f), k)) - ct.position);
+                    cam.fieldOfView = Mathf.Lerp(33f, 50f, k);
+                    if (t > 2.3f && t - Time.deltaTime <= 2.3f) { _fx.WhiteFlash(0.22f); CampAudioSynth.Instance?.PlayThunder(); }
+                    float bolt = Mathf.Max(0f, 1f - Mathf.Abs(t - 2.42f) * 5f);
+                    cam.backgroundColor = RenderSettings.fogColor = Color.Lerp(cloud, new Color(0.30f, 0.36f, 0.46f), bolt);
+                    _rig.KeyLight(heli.TransformPoint(new Vector3(-6f, 6f, -7f)), new Color(0.72f, 0.83f, 1f), 130f + bolt * 110f);  // moonlight on the red paint
+                    yield return null;
+                }
+                RenderSettings.fogColor = fogC; RenderSettings.fogDensity = fogD; cam.clearFlags = sky; cam.backgroundColor = skyC; cam.farClipPlane = far;
+                cam.fieldOfView = 55f;
+            }
+
             // ---- 3) THE PULL-BACK: up and away over the whole island, toward the moon ----
             var sunL = RenderSettings.sun;
             if (sunL != null) sunL.transform.rotation = Quaternion.LookRotation(-(heading * Mathf.Cos(11f * Mathf.Deg2Rad) + Vector3.up * Mathf.Sin(11f * Mathf.Deg2Rad)));
@@ -509,7 +553,7 @@ namespace Gamora.Madusha
             StartCoroutine(RaysIn(rays, 2f, 8f));
             StartCoroutine(Moonrise(10f, cam));
             StartCoroutine(Titles());
-            StoryFX.Say("pilot_end");
+            if (_rig == null) StoryFX.Say("pilot_end");
             float speed = 8f;
             var from = hp - heading * 18f + side * 10f + Vector3.up * 3f;
             var to = _pad - heading * 150f + side * 40f + Vector3.up * 120f;               // high above and behind the island
@@ -520,6 +564,7 @@ namespace Gamora.Madusha
                 float k = Mathf.SmoothStep(0f, 1f, t / 14f);
                 ct.position = Vector3.Lerp(from, to, k);
                 var look = Vector3.Lerp(hp, hp + heading * 60f, k * 0.5f);
+                if (_rig != null && t < 6f) _rig.KeyLight(hp - heading * 6f + side * 7f + Vector3.up * 8f, new Color(0.7f, 0.82f, 1f), 170f);
                 ct.rotation = Quaternion.Slerp(ct.rotation, Quaternion.LookRotation(look - ct.position), Time.deltaTime * 2f);
                 if (t > 7f && t - Time.deltaTime <= 7f) StoryFX.Say("you_end");
                 yield return null;
