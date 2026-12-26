@@ -1,0 +1,195 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &2940934598915331718
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2586264133937828330}
+  - component: {fileID: 6641411315171229762}
+  m_Layer: 0
+  m_Name: RescueHelicopter
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &2586264133937828330
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2940934598915331718}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 1596670974425524383}
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &6641411315171229762
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2940934598915331718}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 35716d12c3f231340859bced6979eaf6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Gamora.Madusha.RescueHeli
+  body: {fileID: 2915831676761113934}
+  mainRotor: {fileID: 5059946087478162513}
+  tailRotor: {fileID: 6553416427315573493}
+  doorL: {fileID: 2347214811790145734}
+  doorR: {fileID: 4974477573915587225}
+  pilotBody: {fileID: 5450461827980422753}
+  pilotHead: {fileID: 1896023423934756858}
+  mainDisc: {fileID: 4760934241263075594}
+  tailDisc: {fileID: 7045584650406344330}
+  beam: {fileID: 7561104144398013762}
+  dust: {fileID: 2100000, guid: 1fd417302a81fba4b867869066f9902d, type: 2}
+  debris: {fileID: 2100000, guid: 2ec241c5e8cea4542a992c2df25b1bae, type: 2}
+--- !u!1001 &1270642606072794996
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 2586264133937828330}
+    m_Modifications:
+    - target: {fileID: -8679921383154817045, guid: 2ac7d7201fd07bf4599fe392354d3f83, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 2ac7d7201fd07bf4599fe392354d3f83, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 2ac7d7201fd07bf4599fe392354d3f83, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 2ac7d7201fd07bf4599fe392354d3f83, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 2ac7d7201fd07bf4599fe392354d3f83, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 2ac7d7201fd07bf4599fe392354d3f83, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 2ac7d7201fd07bf4599fe392354d3f83, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 2ac7d7201fd07bf4599fe392354d3f83, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 2ac7d7201fd07bf4599fe392354d3f83, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: 2ac7d7201fd07bf4599fe392354d3f83, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8334161404217877142, guid: 2ac7d7201fd07bf4599fe392354d3f83, type: 3}
+      propertyPath: m_CastShadows
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8334161404217877142, guid: 2ac7d7201fd07bf4599fe392354d3f83, type: 3}
+      propertyPath: m_ReceiveShadows
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -3193044713665409410, guid: 2ac7d7201fd07bf4599fe392354d3f83, type: 3}
+      propertyPath: m_CastShadows
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -3193044713665409410, guid: 2ac7d7201fd07bf4599fe392354d3f83, type: 3}
+      propertyPath: m_ReceiveShadows
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -1124550399108826626, guid: 2ac7d7201fd07bf4599fe392354d3f83, type: 3}
+      propertyPath: m_CastShadows
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -1124550399108826626, guid: 2ac7d7201fd07bf4599fe392354d3f83, type: 3}
+      propertyPath: m_ReceiveShadows
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: 2ac7d7201fd07bf4599fe392354d3f83, type: 3}
+      propertyPath: m_Name
+      value: RescueHelicopter
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 2ac7d7201fd07bf4599fe392354d3f83, type: 3}
+--- !u!4 &1596670974425524383 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 2ac7d7201fd07bf4599fe392354d3f83, type: 3}
+  m_PrefabInstance: {fileID: 1270642606072794996}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &1896023423934756858 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -8362553431335798642, guid: 2ac7d7201fd07bf4599fe392354d3f83, type: 3}
+  m_PrefabInstance: {fileID: 1270642606072794996}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &2347214811790145734 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -5678825993448753230, guid: 2ac7d7201fd07bf4599fe392354d3f83, type: 3}
+  m_PrefabInstance: {fileID: 1270642606072794996}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &2915831676761113934 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 4167280743394806330, guid: 2ac7d7201fd07bf4599fe392354d3f83, type: 3}
+  m_PrefabInstance: {fileID: 1270642606072794996}
+  m_PrefabAsset: {fileID: 0}
+--- !u!23 &4760934241263075594 stripped
+MeshRenderer:
+  m_CorrespondingSourceObject: {fileID: -3193044713665409410, guid: 2ac7d7201fd07bf4599fe392354d3f83, type: 3}
+  m_PrefabInstance: {fileID: 1270642606072794996}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &4974477573915587225 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 6100933049049988589, guid: 2ac7d7201fd07bf4599fe392354d3f83, type: 3}
+  m_PrefabInstance: {fileID: 1270642606072794996}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &5059946087478162513 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -2910820009147008219, guid: 2ac7d7201fd07bf4599fe392354d3f83, type: 3}
+  m_PrefabInstance: {fileID: 1270642606072794996}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &5450461827980422753 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -2737673382216900331, guid: 2ac7d7201fd07bf4599fe392354d3f83, type: 3}
+  m_PrefabInstance: {fileID: 1270642606072794996}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &6553416427315573493 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -3796443006489805439, guid: 2ac7d7201fd07bf4599fe392354d3f83, type: 3}
+  m_PrefabInstance: {fileID: 1270642606072794996}
+  m_PrefabAsset: {fileID: 0}
+--- !u!23 &7045584650406344330 stripped
+MeshRenderer:
+  m_CorrespondingSourceObject: {fileID: -1124550399108826626, guid: 2ac7d7201fd07bf4599fe392354d3f83, type: 3}
+  m_PrefabInstance: {fileID: 1270642606072794996}
+  m_PrefabAsset: {fileID: 0}
+--- !u!33 &7561104144398013762 stripped
+MeshFilter:
+  m_CorrespondingSourceObject: {fileID: -482929011129722314, guid: 2ac7d7201fd07bf4599fe392354d3f83, type: 3}
+  m_PrefabInstance: {fileID: 1270642606072794996}
+  m_PrefabAsset: {fileID: 0}

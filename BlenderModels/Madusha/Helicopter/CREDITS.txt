@@ -1,0 +1,12 @@
+RESCUE HELICOPTER (Army Camp ending)
+
+Helicopter: based on "Helicopter" by mohamed ouartassi
+  https://sketchfab.com/3d-models/helicopter-1172f6d424964e6388068076738be429
+Pilot: based on "Mech Pilot UN." by gueriero
+  https://sketchfab.com/3d-models/mech-pilot-un-722b12227c634489a3436a18a07064d4
+Both licensed under Creative Commons Attribution 4.0 (https://creativecommons.org/licenses/by/4.0/)
+
+Changes made for Last Signal: fewer triangles, new paint and dirt textures, RESCUE / LS-26 markings,
+sliding doors split off, cabin bench and equipment added, pilot posed in the seat, rotor-blur discs and light beams added.
+Sounds heli_touchdown, heli_door and heli_wash were generated for this project.
+The credit lines are also in the game's end credits (RescueFlow.cs).
