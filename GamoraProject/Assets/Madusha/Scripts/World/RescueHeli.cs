@@ -319,7 +319,7 @@ namespace Gamora.Madusha
 
         // ================= filming =================
         enum Shot { None, Landing, Cabin }
-        Shot _shot; Camera _cam, _playerCam; FirstPersonController _fpc; PlayerStats _stats; float _ft, _filmStarted, _shake, _skip; List<Canvas> _hidden; MonoBehaviour _menus; TextMeshProUGUI _hint;
+        Shot _shot; Camera _cam, _playerCam; FirstPersonController _fpc; PlayerStats _stats; float _ft, _filmStarted, _shake, _skip; List<Canvas> _hidden; Gamora.UI.GameFlowOverlay _menus; bool _controlsWereEnabled; TextMeshProUGUI _hint;
         Vector3 _camA, _camD, _stand; bool _handBack; Vector3 _eye0; Quaternion _eyeRot0; int _cut = -1; float _side; JungleRain[] _rain;
         public bool Filming => _shot != Shot.None;
         /// <summary>The skids are on the pad (a moment before the team's landing ends).</summary>
@@ -341,8 +341,8 @@ namespace Gamora.Madusha
             MadushaScreenFX.I.Letterbox(true, 0.5f);
             if (shot == Shot.Landing)
             {
-                _fpc.enabled = false;
-                var menus = FindAnyObjectByType<Gamora.UI.GameFlowOverlay>(); if (menus != null && menus.enabled) { menus.enabled = false; _menus = menus; }
+                _controlsWereEnabled = _fpc.enabled; _fpc.enabled = false;
+                var menus = FindAnyObjectByType<Gamora.UI.GameFlowOverlay>(); if (menus != null && menus.enabled) { menus.CinematicInputBlocked = true; _menus = menus; }
                 PlacePlayer(); PickCameras();
                 _hint = MadushaUI.Text(MadushaUI.MakeCanvas(transform, "SkipHint", 535).transform, new Vector2(0.75f, 0.015f), new Vector2(0.99f, 0.06f), 18, MadushaUI.Muted, FontStyles.Normal, TextAlignmentOptions.Right);
                 _hint.text = MadushaUI.Keys("Hold [Space] to skip");
@@ -363,8 +363,8 @@ namespace Gamora.Madusha
             if (giveBack && _playerCam != null) _playerCam.enabled = true;
             if (was == Shot.Landing)
             {
-                if (_menus != null) _menus.enabled = true;
-                if (_fpc != null) _fpc.enabled = true;
+                if (_menus != null) _menus.CinematicInputBlocked = false;
+                if (_fpc != null && (_stats == null || !_stats.IsDead)) _fpc.enabled = _controlsWereEnabled;
             }
             _menus = null;
             if (giveBack) { StoryFX.Show(_hidden); if (MadushaScreenFX.Exists) MadushaScreenFX.I.Letterbox(false, 0.6f); }

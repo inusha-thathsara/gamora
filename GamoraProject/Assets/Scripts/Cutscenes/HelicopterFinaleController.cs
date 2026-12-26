@@ -136,9 +136,11 @@ namespace Gamora.Cutscenes
             StartCoroutine(DescendRoutine());
         }
 
+        public bool CanBoard => HelicopterLanded && !_boarding && !ExtractionFailed && !QuestState.Escaped;
+
         public void BoardAndEscape()
         {
-            if (!HelicopterLanded || _boarding || ExtractionFailed || QuestState.Escaped) return;
+            if (!CanBoard) return;
             var passenger = FindAnyObjectByType<FirstPersonController>();
             var camera = Camera.main;
             if (passenger == null || camera == null || !camera.transform.IsChildOf(passenger.transform)) return;

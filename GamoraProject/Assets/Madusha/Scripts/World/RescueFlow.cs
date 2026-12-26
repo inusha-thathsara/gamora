@@ -269,8 +269,8 @@ namespace Gamora.Madusha
 
         IEnumerator BoardHint()
         {
-            for (float t = 0; t < 30f && _finale != null && !_finale.HelicopterLanded && !(_rig != null && _rig.Touched); t += Time.deltaTime) yield return null;
-            if (_finale != null && !_landed && !_ended) _fx.Message("They found you! Get in the helicopter!", 1.5f);       // gone again before the [E] prompt can show
+            for (float t = 0; t < 30f && _finale != null && !_finale.CanBoard && !_ended; t += Time.deltaTime) yield return null;
+            if (_finale != null && _finale.CanBoard && !_landed && !_ended) _fx.Message("They found you! Get in the helicopter!", 1.5f);
         }
 
         /// <summary>The helicopter shows up far out over the camp, circles with its beacon and strobes, then lines up
