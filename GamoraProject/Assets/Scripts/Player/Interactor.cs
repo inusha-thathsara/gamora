@@ -27,6 +27,15 @@ namespace Gamora.Player
 
         void Update()
         {
+            if (CrateLock.CapturesInput)
+            {
+                if (!string.IsNullOrEmpty(_lastPrompt))
+                {
+                    _lastPrompt = string.Empty;
+                    OnPromptChanged?.Invoke(_lastPrompt);
+                }
+                return;
+            }
             if (rayOrigin == null) return;
 
             _current = null;

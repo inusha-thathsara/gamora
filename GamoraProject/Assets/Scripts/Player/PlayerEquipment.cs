@@ -64,6 +64,7 @@ namespace Gamora.Player
 
         void Update()
         {
+            if (Gamora.World.CrateLock.CapturesInput) return;
             // Subtle breathing sway on equipped viewmodels
             float swayY = Mathf.Sin(Time.time * 2.2f) * 0.008f;
             float swayX = Mathf.Cos(Time.time * 1.1f) * 0.005f;

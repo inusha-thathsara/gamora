@@ -117,7 +117,8 @@ namespace Gamora.UI
 
         void Update()
         {
-            if (CinematicInputBlocked || (_stats != null && _stats.IsDead)) return;
+            if (CinematicInputBlocked || Gamora.World.CrateLock.CapturesInput) return;
+            if (_stats != null && _stats.IsDead) return;
             var kb = Keyboard.current;
             if (kb == null) return;
             if (_repairController != null && _repairController.IsTuningOpen) return;
